@@ -809,6 +809,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .plan-loc{flex:none;padding:0 14px;border-radius:12px;border:1px dashed var(--line-2);
   background:transparent;color:var(--brand);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .plan-loc:active{background:var(--brand-soft)}
+.plan-ics{flex:none;padding:0 12px;border-radius:12px;border:1px dashed var(--line-2);background:transparent;color:var(--brand);font-size:13px;cursor:pointer}
+.plan-ics:active{background:var(--brand-soft)}
 .ps-go{
   padding:3px 9px;border-radius:999px;
   background:var(--brand-soft);color:var(--brand-2);
@@ -4447,6 +4449,91 @@ function planThumbsHTML(p){
   }).join("") + '</div>';
 }
 
+/* ─── 存进日历（2026-11-30）───
+   卡片上已经说清了"周五 18:00 走、周日 16:00 收工、中间经过哪几站"，
+   但这些只活在这个页面里：关掉就没了，还要自己往手机日历里誊一遍。
+   这里把它变成一个 .ics 文件——点一下，日历里就出现这个周末。
+   RFC 5545 的三件小事，缺一件日历就会把中文吞掉或把逗号当分隔符：
+     · 转义  \  ;  ,  换行
+     · 每行不超过 75 字节，续行用一个空格开头（中文一个字 3 字节，必须按字节折，不能按字折）
+     · 时间是"本地墙钟时间"（不带 TZID）——行程本来就是"周五 18:00 出发"，跟时区无关 */
+function icsEsc(v){
+  return String(v == null ? "" : v)
+    .replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+function icsFold(line){
+  var out = [], cur = "", bytes = 0;
+  for (var i = 0; i < line.length; i++){
+    var ch = line.charAt(i);
+    var cp = line.charCodeAt(i);
+    /* 代理对：一个 emoji 是两个 UTF-16 单元，别劈开 */
+    if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < line.length) { ch = line.substr(i, 2); i++; }
+    var b = 0;
+    for (var k = 0; k < ch.length; k++){
+      var c = ch.charCodeAt(k);
+      b += c < 0x80 ? 1 : (c < 0x800 ? 2 : (c < 0xD800 || c > 0xDFFF ? 3 : 2));
+    }
+    if (bytes + b > 72) { out.push(cur); cur = " "; bytes = 1; }   /* 续行首空格也算 1 字节 */
+    cur += ch; bytes += b;
+  }
+  out.push(cur);
+  return out.join("\r\n");
+}
+function icsStamp(){
+  var d = new Date(), p2 = function(n){ return (n<10?"0":"")+n; };
+  return d.getUTCFullYear() + p2(d.getUTCMonth()+1) + p2(d.getUTCDate()) + "T" +
+         p2(d.getUTCHours()) + p2(d.getUTCMinutes()) + p2(d.getUTCSeconds()) + "Z";
+}
+function icsForPlan(idx){
+  var gi = idx;
+  var pl = (PLAN.plans || [])[gi - (PLAN.page || 0) * 3];
+  if(!pl) return null;
+  var w = thisWeekend(PLAN.weekOffset);
+  var ymd = function(iso){ return iso.replace(/-/g, ""); };
+  var names = pl.stops.map(function(x){ return (x.s || {}).name || ""; }).filter(Boolean);
+  var desc = [ "路线：" + names.join(" → "),
+               "窗口：周五 18:00 从上海出发，周日 16:00 收工",
+               pl.kind === "两晚三天" ? "两晚三天，需要订住的地方" : "当天来回，不用带帐篷" ];
+  if(pl.gate) desc.push("注意：这周天气不建议去（" + pl.gate + "）");
+  var lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pet-trip//dogcamp//CN",
+    "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    "UID:" + ymd(w.fri) + "-" + gi + "@dogcamp",
+    "DTSTAMP:" + icsStamp(),
+    "DTSTART:" + ymd(w.fri) + "T180000",
+    "DTEND:" + ymd(w.sun) + "T160000",
+    "SUMMARY:" + icsEsc("带狗去 " + pl.name),
+    /* 定位到"真正要去的地方"：两晚行程就是睡的那一站，当天来回就是第一站。
+       LOCATION 是日历里可以直接点开导航的字段，填错了等于把人导到路过的镇子。 */
+    "LOCATION:" + icsEsc(((pl.stops[pl.sleepIdx] || pl.stops[0] || {}).s || {}).name || ""),
+    "DESCRIPTION:" + icsEsc(desc.join("\n")),
+    "URL:https://leowuqunqun.github.io/pet-trip/",
+    "END:VEVENT", "END:VCALENDAR"
+  ];
+  return {
+    text: lines.map(icsFold).join("\r\n") + "\r\n",
+    filename: "带狗去哪儿-" + w.fri.slice(5).replace("-","") + "-" + w.sun.slice(5).replace("-","") + ".ics"
+  };
+}
+function saveIcs(idx){
+  var r = icsForPlan(idx);
+  if(!r){ toast("这条路线还没准备好"); return; }
+  var a = document.createElement("a");
+  a.setAttribute("download", r.filename);
+  a.setAttribute("data-ics", "1");
+  a.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(r.text);
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  /* 不立刻删：iOS Safari 对 data: 链接的下载是异步的，删早了就没反应。
+     留一个隐藏节点，下次再点时先清掉旧的。 */
+  Array.prototype.slice.call(document.querySelectorAll("a[data-ics]")).forEach(function(old){
+    if(old !== a) old.parentNode && old.parentNode.removeChild(old);
+  });
+  toast("已生成日历文件，日历 App 打开就能加进去");
+}
+
 function planCardHTML(p, idx, quiet){
   var head = '<div class="plan-head"><span class="plan-tag '+
     (p.kind==="两晚三天"?"pt-2d":"pt-1d")+'">'+esc(p.kind)+'</span>'+
@@ -4558,6 +4645,8 @@ function planCardHTML(p, idx, quiet){
       /* 三条路线铺开时，最想知道的是"它们分别在哪、离得远不远"。
          以前只能一个个点开详情再找回去，等于自己拼地图（owner 2026-11-27）。 */
       '<button class="plan-loc" data-planroute="' + idx + '">地图上看这条</button>' +
+      /* 决定去哪之后，下一步不是在页面里再看一遍，而是把它变成周末的日程（2026-11-30） */
+      '<button class="plan-ics" data-planics="' + idx + '">存进日历</button>' +
     '</div>' +
   '</div>';
 }
@@ -4741,6 +4830,10 @@ document.addEventListener("click", function(e){
     openDetail(ps.getAttribute("data-id"));
     return;
   }
+  /* 「存进日历」不是 data-plantrip：它必须在这支判断**外面**先拦下，
+     否则会被当成"点了装进行程"、或者干脆落空（2026-11-30 第一版就错在这）。 */
+  var ptIcs = e.target.closest && e.target.closest("[data-planics]");
+  if(ptIcs){ saveIcs(parseInt(ptIcs.getAttribute("data-planics"), 10) || 0); return; }
   var pt = e.target.closest && e.target.closest("[data-plantrip]");
   if(pt){
     /* 卡片上的序号是"全局第几条"（标题按 1./2./3./4.… 连续编号），
@@ -5005,4 +5098,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261127T1634 -->
+<!-- rebuild-trigger 20261130T2113 -->
