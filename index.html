@@ -4071,7 +4071,69 @@ function weatherScore(tmax, tmin, pop){
   return Math.round(s);
 }
 
+/* 天气预报的本地缓存（2026-11-30）。
+   为什么：Open-Meteo 会**限流**——今晚截图里第 2 张卡直接写着「天气没取到（HTTP 429）」。
+   429 不是断网，是我们把人家打急了（反复部署调试，每次开面板都要按片区各查一次）。
+   而且每次刷新页面都重查一遍，山里/地铁里更慢。
+   口径：按坐标取两位小数（≈1.1km）做键，40 分钟内认为还新鲜；**取不到新数据时宁可用过期的**，
+   因为"上周五的预报"至少能说明那片区大概什么样，而空白只能说明我们没查成。
+   缓存放在 localStorage，超时/写满/隐私模式全部静默降级——缓存失效不能变成页面失效。 */
+var WX_TTL_MS = 40 * 60 * 1000;
+var WX_MEM = {};          /* 同一次会话里的内存层：并发请求只发一次 */
+var WX_HITS = 0;          /* 这一轮有几个片区用的是缓存——要在说明里写出来 */
+
+function wxKey(c){ return "wx:" + c[1].toFixed(2) + "," + c[0].toFixed(2); }
+
+function wxRead(k){
+  try{
+    var o = JSON.parse(localStorage.getItem(k) || "null");
+    if(!o || !o.d) return null;
+    return { d: o.d, age: Date.now() - (o.t || 0) };
+  }catch(e){ return null; }
+}
+/* trim：只留我们真正用到的字段，别把 16 天的整包塞进 localStorage */
+function wxTrim(w){
+  var d = (w && w.daily) || {}, cur = (w && w.current) || {};
+  return {
+    current: { time: cur.time,
+               temperature_2m: cur.temperature_2m, apparent_temperature: cur.apparent_temperature,
+               precipitation: cur.precipitation, weather_code: cur.weather_code,
+               wind_speed_10m: cur.wind_speed_10m },
+    daily: { time: d.time || [], weather_code: d.weather_code || [], temperature_2m_max: d.temperature_2m_max || [],
+             temperature_2m_min: d.temperature_2m_min || [], precipitation_probability_max: d.precipitation_probability_max || [] }
+  };
+}
+function wxWrite(k, w){
+  try{
+    var pack = JSON.stringify({ t: Date.now(), d: wxTrim(w) });
+    if(pack.length < 24000) localStorage.setItem(k, pack);   /* 太大就干脆不存，免得挤爆配额 */
+  }catch(e){}
+}
+
 function fetchWeek(c){
+  var k = wxKey(c);
+  var hit = WX_MEM[k] || wxRead(k);
+  if(WX_MEM[k]) return Promise.resolve(WX_MEM[k].d);
+  if(hit && hit.age != null && hit.age < WX_TTL_MS){
+    WX_MEM[k] = { d: hit.d };
+    WX_HITS++;
+    return Promise.resolve(hit.d);
+  }
+  var pending = fetchWeekRaw(c).then(function(w){
+    WX_MEM[k] = { d: wxTrim(w) };
+    wxWrite(k, w);
+    return w;
+  }, function(e){
+    /* 请求失败/被限流：有过期的就用过期的，别让卡片变成空白 */
+    delete WX_MEM[k];
+    var stale = wxRead(k);
+    if(stale && stale.d){ WX_HITS++; return stale.d; }   /* 过期的也比空白强，但同样要算作"不是新数据" */
+    throw e;
+  });
+  return pending;
+}
+
+function fetchWeekRaw(c){
   var u = "https://api.open-meteo.com/v1/forecast?latitude="+c[1].toFixed(4)+
           "&longitude="+c[0].toFixed(4)+
           "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"+
@@ -4132,6 +4194,7 @@ function clusterScene(c){
 }
 
 function buildPlans(){
+  WX_HITS = 0;                      /* 每一轮重新计数，别把上一轮的数字带进来 */
   var wk = thisWeekend(PLAN.weekOffset);
   /* 季节跟着**所选的那个周末**走：翻到 12 月的周末就该按冬天排，
      不能一直按"今天是什么季节"。 */
@@ -4343,6 +4406,7 @@ function buildPlans(){
     var picks = built.slice(page*per, page*per+per);
     if(!picks.length){ PLAN.page = 0; picks = built.slice(0, per); }
     PLAN.fetchedAt = new Date().toLocaleString("zh-CN", {hour12:false});
+    PLAN.wxHits = WX_HITS;
     rememberShown(wk.sat, picks);   /* 记在"那个周末"名下，下周算的时候就会让开 */
     return picks;
   });
@@ -4804,7 +4868,9 @@ function planBodyHTML(){
          '<button class="chip" data-incl-been="1">把去过的也纳进来</button>'
         : (PLAN.includeBeen && STATE.been.length ? '<br>现在把你去过的 '+STATE.been.length+' 个也纳进来了。' +
            '<button class="chip" data-incl-been="0">还是跳过吧</button>' : '')) +
-      (sat.length ? '天气每次打开都重新查（Open-Meteo 实时预报），这次抓取于 '+esc(PLAN.fetchedAt)+
+      (sat.length ? (PLAN.wxHits
+          ? '天气这次有 '+PLAN.wxHits+' 个片区用的是 40 分钟内的缓存（同一片天空没必要反复问），其余是现场查的，抓取于 '+esc(PLAN.fetchedAt)
+          : '天气每次打开都重新查（Open-Meteo 实时预报），这次抓取于 '+esc(PLAN.fetchedAt))+
       (PLAN.at ? '（'+planAgeText()+'）' : '')+'。'
         : '天气这次<b>没取到</b>（尝试于 '+esc(PLAN.fetchedAt)+'），所以排序里没有天气这一项。') +
       '车程是真实路网算的；<b>站与站之间只给直线距离，不是车程</b>。<br>' +
@@ -5182,4 +5248,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261130T2335 -->
+<!-- rebuild-trigger 20261130T2342 -->
