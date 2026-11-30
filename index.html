@@ -3578,7 +3578,23 @@ function clusterPop(c){
 
 var DEPART_HOUR = 18;
 
+/* 玩法过滤要不要记住？要，但**必须看得见**：chip 行会把选中的那个高亮，说明里也会写
+   "只留「玩水」玩法"。一个悄悄生效的筛选等于把 542 个点藏起来而人不知道自己筛过。 */
+var SCENE_KEY = "plan-scene-v1";
+function sceneRemember(k){
+  try{ if(k) localStorage.setItem(SCENE_KEY, k); else localStorage.removeItem(SCENE_KEY); }catch(e){}
+}
+function sceneRestore(){
+  try{
+    var k = localStorage.getItem(SCENE_KEY);
+    return (k && PLAN_SCENES.indexOf(k) >= 0) ? k : null;   /* 词表改了就自然忘掉 */
+  }catch(e){ return null; }
+}
 var PLAN = { weekOffset:0, state:"idle", plans:[], err:"", fetchedAt:"", pool:0, window:null, at:0, scene:null };
+/* 注意：上面的 sceneRestore() **不能**写在这里。PLAN_SCENES 在本函数下方才赋值，
+   而此时 `var PLAN_SCENES` 只是声明、值是 undefined，indexOf 会抛异常，
+   被 try 吞掉之后"记忆"永远恢复不出来，而且不报错——静默失效最难查。
+   所以恢复放到 PLAN_SCENES 赋值之后。 */
 /* 天气是实时数据，不能抓一次用到天荒地老。
    超过这个时长就重抓：预报本身也是每小时更新的。 */
 var PLAN_TTL_MS = 5*60*1000;
@@ -4791,6 +4807,7 @@ function weekBarHTML(){
 /* 玩法 chip：只列能在推荐池里凑出东西的那几个，并把当前候选数写在旁边。
    数来自"这个玩法在江浙沪皖还有多少个点"——数字是给人做判断的，不是装饰。 */
 var PLAN_SCENES = ["玩水","露营","山野徒步","古村古镇","溯溪"];
+PLAN.scene = sceneRestore();      /* 词表就位之后再恢复上次的选择（见上面的注释） */
 function planSceneCount(k){
   if(!DATA) return 0;
   var n = 0;
@@ -5011,6 +5028,7 @@ document.addEventListener("click", function(e){
     var key = sc.getAttribute("data-plan-scene") || null;
     if(key === PLAN.scene) return;          /* 点同一个不重算，省一次天气请求 */
     PLAN.scene = key;
+    sceneRemember(key);
     PLAN.dirty = true;
     openPlan();
     return;
@@ -5253,4 +5271,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261201T0023 -->
+<!-- rebuild-trigger 20261201T0048 -->
