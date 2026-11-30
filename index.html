@@ -4423,18 +4423,22 @@ function arriveClock(hoursFloat){
   return String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0");
 }
 
-function arriveLineHTML(p){
-  /* 只有"两晚三天"才在周五夜里动身；周六来回的那种，周五出发这个前提不成立，
-     硬套一个钟点就是编。 */
+/* 卡片正面的一行时钟（2026-11-30 第二版）。
+   第一版把这行放进了"路线"展开区——要到第 5 个站点下面才看得见，
+   等于没解决"周四晚上要拍板"这件事。现在它就在天气下面，一眼能看到。
+   口径：周五 18:00 出发 → 到营地 = 出发 + 该站车程；周日 16:00 收工 → 到家 = 收工 + 最后一站车程。
+   一律"约"，因为不含堵车/吃饭/加油。周六来回的路线不显示（周五夜里动身的前提不成立）。 */
+function clockRowHTML(p){
   if(p.kind !== "两晚三天") return "";
   var sl = p.stops[(p.sleepIdx >= 0 ? p.sleepIdx : 0)];
-  if(!sl || !sl.s) return "";
-  var h = spotH(sl.s);
-  if(!h) return "";
-  /* 带 plan-arrive 类：门禁要能单独选中这一行，不能靠"含周五夜"去猜——
-     卡片里另有一句解释文字也含"周五夜"，按文字匹配会抓错行（第一版就是这么挂的）。 */
-  return '<div class="plan-line plan-arrive"><b>周五夜</b> ' + DEPART_HOUR + ':00 从上海出发，' +
-    '到营地约 <b>' + arriveClock(h) + '</b>（车程 ' + hm(h) + '，不堵车口径）。</div>';
+  var last = p.stops[p.stops.length - 1];
+  var hIn = sl && sl.s ? spotH(sl.s) : null;
+  var hOut = last && last.s ? spotH(last.s) : null;
+  if(!hIn) return "";
+  var txt = '<b>周五</b> ' + DEPART_HOUR + ':00 出发 → 约 <b>' + arriveClock(hIn) + '</b> 到营地' +
+            '（车程 ' + hm(hIn) + '）';
+  if(hOut) txt += ' · <b>周日</b> ' + SUNDAY_WRAP_HOUR + ':00 收工 → 约 <b>' + homeByClock(hOut) + '</b> 到家';
+  return '<div class="plan-line plan-arrive">' + txt + '（不堵车口径）</div>';
 }
 
 function planStopHTML(s, leg, dayLabel){
@@ -4645,8 +4649,7 @@ function planCardHTML(p, idx, quiet){
         (q ? '，原话：「'+esc(String(q.quote||"").slice(0,40))+'」' : '，这一步没有笔记原话，属人工判断')+'。</div>' +
       '<div class="plan-line"><b>怎么走</b>周五夜直接到睡的地方；周六在附近玩；周日玩完，'+
         '最后一站特意挑离上海最近的那个'+(spanTxt?'，'+esc(spanTxt):'')+'。</div>' +
-      homeLineHTML(p) +
-      arriveLineHTML(p);
+      homeLineHTML(p);
   } else {
     body = p.stops.map(function(x,i){
         return planStopHTML(x.s, i===0?null:p.legs[i-1], i===0 ? "周六早上出发" : "");
@@ -4664,6 +4667,7 @@ function planCardHTML(p, idx, quiet){
   });
 
   return '<div class="plan-card">' + head + whyHTML + gateHTML + planThumbsHTML(p) + weather +
+    clockRowHTML(p) +
     /* 手机上路线默认收起来（省空间），但"展开"之前连"这趟经过哪几个地方"都看不到，
        要判断一条路线合不合胃口只能先展开再收——所以摘要里直接串一条名字链（2026-11-24）。 */
     '<details class="stops-d" open><summary>路线 · '+p.stops.length+' 个点 · 最远单程 '+esc(hm(p.maxH))+
@@ -5178,4 +5182,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261130T2324 -->
+<!-- rebuild-trigger 20261130T2335 -->
