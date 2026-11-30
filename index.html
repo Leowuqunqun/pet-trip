@@ -4081,6 +4081,7 @@ function weatherScore(tmax, tmin, pop){
 var WX_TTL_MS = 40 * 60 * 1000;
 var WX_MEM = {};          /* 同一次会话里的内存层：并发请求只发一次 */
 var WX_HITS = 0;          /* 这一轮有几个片区用的是缓存——要在说明里写出来 */
+var WX_TOTAL = 0;         /* 这一轮一共问过几个片区（含缓存命中）——用来区分"部分缓存"和"全是缓存" */
 
 function wxKey(c){ return "wx:" + c[1].toFixed(2) + "," + c[0].toFixed(2); }
 
@@ -4111,6 +4112,7 @@ function wxWrite(k, w){
 }
 
 function fetchWeek(c){
+  WX_TOTAL++;
   var k = wxKey(c);
   var hit = WX_MEM[k] || wxRead(k);
   if(WX_MEM[k]) return Promise.resolve(WX_MEM[k].d);
@@ -4194,7 +4196,7 @@ function clusterScene(c){
 }
 
 function buildPlans(){
-  WX_HITS = 0;                      /* 每一轮重新计数，别把上一轮的数字带进来 */
+  WX_HITS = 0; WX_TOTAL = 0;        /* 每一轮重新计数，别把上一轮的数字带进来 */
   var wk = thisWeekend(PLAN.weekOffset);
   /* 季节跟着**所选的那个周末**走：翻到 12 月的周末就该按冬天排，
      不能一直按"今天是什么季节"。 */
@@ -4407,6 +4409,7 @@ function buildPlans(){
     if(!picks.length){ PLAN.page = 0; picks = built.slice(0, per); }
     PLAN.fetchedAt = new Date().toLocaleString("zh-CN", {hour12:false});
     PLAN.wxHits = WX_HITS;
+    PLAN.wxTotal = WX_TOTAL;
     rememberShown(wk.sat, picks);   /* 记在"那个周末"名下，下周算的时候就会让开 */
     return picks;
   });
@@ -4869,7 +4872,9 @@ function planBodyHTML(){
         : (PLAN.includeBeen && STATE.been.length ? '<br>现在把你去过的 '+STATE.been.length+' 个也纳进来了。' +
            '<button class="chip" data-incl-been="0">还是跳过吧</button>' : '')) +
       (sat.length ? (PLAN.wxHits
-          ? '天气这次有 '+PLAN.wxHits+' 个片区用的是 40 分钟内的缓存（同一片天空没必要反复问），其余是现场查的，抓取于 '+esc(PLAN.fetchedAt)
+          ? (PLAN.wxHits >= (PLAN.wxTotal||0)
+              ? '天气这次全部来自 40 分钟内的缓存（'+PLAN.wxHits+' 个片区，同一片天空没必要反复问），缓存时间前推 40 分钟以内，页面标注的抓取时刻是 '+esc(PLAN.fetchedAt)
+              : '天气这次有 '+PLAN.wxHits+'/'+(PLAN.wxTotal||0)+' 个片区用的是 40 分钟内的缓存，其余是现场查的，抓取于 '+esc(PLAN.fetchedAt))
           : '天气每次打开都重新查（Open-Meteo 实时预报），这次抓取于 '+esc(PLAN.fetchedAt))+
       (PLAN.at ? '（'+planAgeText()+'）' : '')+'。'
         : '天气这次<b>没取到</b>（尝试于 '+esc(PLAN.fetchedAt)+'），所以排序里没有天气这一项。') +
@@ -5248,4 +5253,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261130T2342 -->
+<!-- rebuild-trigger 20261130T2348 -->
