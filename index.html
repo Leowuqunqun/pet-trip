@@ -806,6 +806,11 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .ps-loc:active{background:var(--line)}
 .plan-acts{display:flex;gap:8px;margin-top:10px}
 .plan-acts .plan-to-trip{flex:1;margin-top:0}
+/* 三个按钮挤一行时，主按钮会被压成"把这 5 个/点装进行/程"三截（2026-11-30 截图发现）。
+   形状改成两行：主操作自己占一行，两个次要操作平分下一行。 */
+.plan-acts{flex-wrap:wrap}
+.plan-acts .plan-to-trip{flex:1 1 100%}
+.plan-acts .plan-loc,.plan-acts .plan-ics{flex:1 1 0;margin-top:8px}
 .plan-loc{flex:none;padding:0 14px;border-radius:12px;border:1px dashed var(--line-2);
   background:transparent;color:var(--brand);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .plan-loc:active{background:var(--brand-soft)}
@@ -5098,4 +5103,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261130T2113 -->
+<!-- rebuild-trigger 20261130T2118 -->
