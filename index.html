@@ -5011,8 +5011,13 @@ document.addEventListener("click", function(e){
       if(x.s && STATE.trip.indexOf(x.s.id) < 0){ STATE.trip.push(x.s.id); added++; }
     });
     saveTrip(); renderTrip();
+    /* 光说"已装进"不够用（2026-12-01 在手机上实测）：装完人就停在那儿了，
+       得自己想起来"行程"在哪。给一个按钮，点一下直接到行程页。 */
     toast(added ? "已把 " + added + " 个点装进行程" + (STATE.trip.length > added ? "（另有 " + (STATE.trip.length - added) + " 个之前就加过）" : "")
-                : "这 " + pl.stops.length + " 个点已经在行程里了");
+                : "这 " + pl.stops.length + " 个点已经在行程里了",
+          { label: "去看行程", stay: 6000, onTap: function(){
+              closePlan(); renderTripPanel(); el("trip-panel").classList.add("open");
+          } });
     return;
   }
   var inc = e.target.closest && e.target.closest("[data-incl-been]");
@@ -5271,4 +5276,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261201T0048 -->
+<!-- rebuild-trigger 20261201T0306 -->
