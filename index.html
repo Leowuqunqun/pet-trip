@@ -3608,7 +3608,11 @@ function loadSeen(){
    excludeSat = 正在算的那个周末：**不能把它自己算进"推过"**，
    否则来回切一次周末，当前这周的推荐会自己让开自己，切回去结果就变了。 */
 function recentlyShown(n, excludeSat){
-  var d = loadSeen(), keys = Object.keys(d).filter(function(k){ return k !== excludeSat; })
+  /* 只看"比这个周末更早"的记录（2026-12-01）。原来只排掉 excludeSat 自己，
+     于是**看过下周末再翻回来，这周末的推荐会变**——因为下周末的名单被当成"推过"让开了。
+     用户只是左右翻了一下，周末计划就自己换了，这是不该发生的；而且 week 门禁直接抓到：
+     `翻回这周末，结果变成了 [...]（原来 [...]）`。字符串比较对 ISO 日期就是时间序。 */
+  var d = loadSeen(), keys = Object.keys(d).filter(function(k){ return k < excludeSat; })
                        .sort().reverse().slice(0, n), out = [];
   keys.forEach(function(k){ (d[k]||[]).forEach(function(nm){ if(out.indexOf(nm) < 0) out.push(nm); }); });
   return out;
@@ -5276,4 +5280,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261201T1625 -->
+<!-- rebuild-trigger 20261201T2053 -->
