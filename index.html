@@ -4405,6 +4405,26 @@ function buildPlans(){
     if(!built.length && all.length){ built = all; PLAN.gateAll = true; }
 
     built.sort(function(a,b){ return b.score - a.score; });
+
+    /* 2026-12-02：上面那段只在"全被挡"时才补，于是雨天周末只剩 1 条路线——
+       页面不是空的，但薄到没法做选择（实测 12/11–13 那周：11 个片区降水 52–65% 被撤，
+       只剩嘉善一条）。改成**不够三条就按分数把挡下的补进来**，
+       每条仍然带"不建议"的理由行：闸门的信息没丢，选择权还给人。 */
+    var _recentAll = recentlyShown(2, wk.sat);
+    if(built.length < 3 && gated.length){
+      /* 补的时候也要让开"最近两周推过的"：否则补进来的恰好就是上周那三条，
+         用户会觉得"每周都一样"（2026-12-02 实测：补完 2/3 是上周原样）。 */
+      var _fill = gated.slice().sort(function(a,b){
+        var ra = _recentAll.indexOf(a.name) >= 0 ? 1 : 0;
+        var rb = _recentAll.indexOf(b.name) >= 0 ? 1 : 0;
+        if(ra !== rb) return ra - rb;
+        return b.score - a.score;
+      }).slice(0, 3 - built.length);
+      _fill.forEach(function(p){ p.backfill = true; });
+      built = built.concat(_fill);
+      PLAN.gateAll = false;
+    }
+    PLAN.backfilled = built.filter(function(p){ return p.backfill; }).length;
     /* ── 每周换一批（2026-11-27）──────────────────────────────
        owner：「为什么每周推荐的内容都是相同的」。
        查过原因，不是缓存：能随"周"变的只有天气，而天气对同周末各候选是同一个数，
@@ -4678,7 +4698,8 @@ function planCardHTML(p, idx, quiet){
   /* 候选全被闸门挡住时不能给空页面，就把它们放回来——但必须**每条都带上撤下的原因**，
      否则用户看到的是"推荐"，实际是"顶着一场大雨硬推给你"（2026-11-27）。 */
   var gateHTML = p.gate
-    ? '<div class="plan-warn">这周<b>不建议</b>去：' + esc(p.gate) + '。候选全被天气挡住，这条仅当备选。</div>' : '';
+    ? '<div class="plan-warn">这周<b>不建议</b>去：' + esc(p.gate) +
+      (PLAN.gateAll ? '。候选全被天气挡住，这条仅当备选。' : '。天气没过闸，这条只作备选。') + '</div>' : '';;
 
   var weather;
   if(p.weatherOk){
@@ -4963,19 +4984,23 @@ function paintPlanBox(box, html){
    只有 200 出头。以前这个落差要主人自己点进去才发现，看起来像"数据很多但没啥用"；
    说清楚反而是可信度。口径与筛选器完全一致（isNight + 有图 + 犬档 + 车程），不另立一套。 */
 function weekendUsableCount(){
-  var n = 0, all = (DATA && DATA.spots) || [];
+  /* 返回 {usable, dogless}：
+     usable  = 四条全齐（犬档明确/默认 + 过夜 + 实拍 + 5h 内）——这就是"周末真能去"
+     dogless = 除了犬政策没写以外，别的都齐 —— 差额的原因要说出来，不然 211 这个数字
+               看着像"数据不行"，其实是"还差最后一步核实"。 */
+  var usable = 0, dogless = 0, all = (DATA && DATA.spots) || [];
   for(var i=0;i<all.length;i++){
     var s = all[i], prov = s.province || "";
     if(prov!=="上海" && prov!=="江苏" && prov!=="浙江" && prov!=="安徽") continue;
     var _k = nightKey(s);
     if(_k!=="official_camp" && _k!=="lodging" && _k!=="allowed_wild") continue;
     if(!(s.photos||[]).length) continue;
-    if(s.dog_tier!=="explicit" && s.dog_tier!=="default") continue;
     var h = hoursOf(s);
     if(!(typeof h==="number" && h<=5)) continue;
-    n++;
+    if(s.dog_tier==="explicit" || s.dog_tier==="default") usable++;
+    else if(s.dog_tier==="unknown") dogless++;
   }
-  return n;
+  return {usable: usable, dogless: dogless};
 }
 
 function renderPlan(){
@@ -4989,7 +5014,8 @@ function renderPlan(){
   /* 落差写在这里，不藏在设置里：犬据 + 过夜 + 实拍 + 5 小时车程四条都齐的才算"周末真能去" */
   if(DATA && DATA.spots){
     var _u = weekendUsableCount();
-    line += " · 犬据/过夜/实拍/车程都齐的 " + _u + " 个（全库 " + DATA.spots.length + " 个点）";
+    line += " · 犬据/过夜/实拍/车程都齐的 " + _u.usable + " 个（全库 " + DATA.spots.length + " 个点）";
+    if(_u.dogless) line += " · 另有 " + _u.dogless + " 个只差犬政策没核实";
   }
   if(el("plan-sub")) el("plan-sub").textContent = line;
   if(el("home-sub")) el("home-sub").textContent = line;
@@ -5305,4 +5331,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261202T1733 -->
+<!-- rebuild-trigger 20261202T2225 -->
