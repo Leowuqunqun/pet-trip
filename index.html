@@ -3702,6 +3702,18 @@ function scoreSpot(s, season){
   sc += (KINDW[s.kind] != null ? KINDW[s.kind] : 0);
 
   sc -= Math.max(0, spotH(s)-1.5) * 0.7;
+
+  /* 2026-12-03：卡片上补两条"用户真正会问的"，不是装饰——车程本来就在扣分
+     （上一行 sc -= ...），场景本来就在 KINDW 里影响排序，只是没写出来让人看见。
+     写出来以后，同一张卡上"为什么是它"能和下面的天气块对上，不用再猜。 */
+  var hrs = (s.drive && s.drive.hours_oneway != null) ? s.drive.hours_oneway : null;
+  if(hrs != null){
+    why.push({ t: hrs <= 1.5
+      ? ("距上海 " + hrs.toFixed(1) + " 小时，当天来回不累")
+      : ("距上海 " + hrs.toFixed(1) + " 小时，得住一晚"), s:"车程" });
+  }
+  var scn = (s.scenes || []).slice(0, 2);
+  if(scn.length){ why.push({ t:"适合" + scn.join("·"), s:"场景" }); }
   return { score:sc, why:why };
 }
 
@@ -4392,9 +4404,16 @@ function buildPlans(){
       /* 三条里留一条"具体的"：光写"秋季最佳 · 过夜有原话 · 可带狗"，三条路线会一模一样，
          那行字就没有区分作用了。所以两条硬理由 + 一条可数的（实拍图张数 / 有无卫生间），
          让每张卡的理由行真的属于它自己。 */
-      var hard = uniq.filter(function(w){ return w.s !== "图"; });
+      /* 2026-12-03：车程单独占一席。原来的"两条硬理由 + 一条可数的"里，
+         那条可数的常常是"有实拍图 3 张"——它只说明资料齐，不说明跑不跑得动。
+         车程才是周五晚上要拍板的人真正会算的那一栏，所以让它顶替软位；
+         场景（适合玩水·溯溪）不进理由行，免得一行字塞五个词。 */
+      var hard = uniq.filter(function(w){ return w.s !== "图" && w.s !== "车程" && w.s !== "场景"; });
       var soft = uniq.filter(function(w){ return w.s === "图" || w.s === "设施"; });
-      pl.why = hard.slice(0, 2).concat(soft.slice(0, 1));
+      var driveWhy = uniq.filter(function(w){ return w.s === "车程"; });
+      pl.why = hard.slice(0, 2);
+      if(driveWhy.length) pl.why.push(driveWhy[0]);
+      else pl.why = pl.why.concat(soft.slice(0, 1));
       if(!pl.why.length) pl.why = uniq.slice(0, 3);
     });
     var gated = all.filter(function(p){ return !!p.gate; });
@@ -5331,4 +5350,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261203T0653 -->
+<!-- rebuild-trigger 20261203T0749 -->
