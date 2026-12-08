@@ -438,8 +438,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .d-title{font-family:var(--font-display);font-size:22px;font-weight:600;line-height:1.3;margin:2px 0 4px}
 .d-loc{font-size:12.5px;color:var(--ink-3)}
 .dsum{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 2px}
-.gap-link{border:0;background:none;padding:0 2px;font:inherit;font-size:11.5px;
-  color:var(--brand);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.gap-link{background:none;border:0;padding:0;margin-left:5px;font:inherit;font-size:11.5px;
+  color:var(--brand);text-decoration:underline;text-underline-offset:2px;cursor:pointer;
+  white-space:nowrap}
 .close{
   flex:none;width:32px;height:32px;border-radius:50%;background:var(--card);
   border:1px solid var(--line-2);display:grid;place-items:center;color:var(--ink-2);
@@ -875,7 +876,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   .home-top{flex:none;display:flex;align-items:center;gap:8px;
     padding:10px var(--pad-r) 6px var(--pad-l)}
   .home-sub{font-size:12.5px;color:var(--ink-3)}
-  .home-refresh{margin-left:auto;font:inherit;font-size:12px;font-weight:600;
+  /* 2026-12-09 实测：这个按钮在 390px 宽下被 flex 挤成 44×94，"重查天气"竖着排三行。
+     它右边本来就该站住，不该参与缩放。 */
+  .home-refresh{flex:none;margin-left:auto;font:inherit;font-size:12px;font-weight:600;
     color:var(--brand-2);background:var(--brand-soft);border:1px solid var(--line-2);
     border-radius:999px;padding:8px 12px;cursor:pointer}
   .home-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -5065,24 +5068,29 @@ function renderPlan(){
 }
 
 function paintDogGap(subEl, n){
-  var a = document.getElementById("dog-gap-link");
+  /* 这个入口以前是插在 .home-sub 外面、和「重查天气」并排的第 3 个 flex 子项，
+     结果把那一行挤扁（重查天气 44×94、它自己 63×54）。改成**行内链接**挂在
+     副标题里：跟着文字换行，不参与 flex 争宽。 */
+  var a = subEl.querySelector(".gap-link");
   if(!n){ if(a) a.remove(); return; }
   if(!a){
-    a = document.createElement("button");
+    a = document.createElement("a");
     a.id = "dog-gap-link";
     a.className = "gap-link";
-    a.addEventListener("click", function(){
+    a.href = "javascript:void(0)";
+    a.addEventListener("click", function(ev){
+      ev.preventDefault();
       var b = document.querySelector('button[data-dog="unknown"]');
       if(b && b.getAttribute("aria-pressed") !== "true") b.click();
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
-    subEl.parentNode.insertBefore(a, subEl.nextSibling);
+    subEl.appendChild(a);
   }
   /* 措辞要跟点击结果对得上（2026-12-08）：原来写「看这 24 个」，
      点了却出来 75 张——24 是"过夜/实拍/5h 都齐"的子集，筛选器没有这么细。
      数字对不上，比没有入口更让人起疑，所以写成它真正给出的范围。 */
-  a.textContent = "犬政策没写的 " + n + " 个在这批里 ›";
+  a.textContent = "看全部 ›";
 }
 
 /* 换一批只换显示，不重算：PLAN.allBuilt 已经排好序，翻页是纯前端动作 */
@@ -5395,4 +5403,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T0554 -->
+<!-- rebuild-trigger 20261209T0723 -->
