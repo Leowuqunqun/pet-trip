@@ -434,6 +434,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .d-head{flex:1;min-width:0}
 .d-title{font-family:var(--font-display);font-size:22px;font-weight:600;line-height:1.3;margin:2px 0 4px}
 .d-loc{font-size:12.5px;color:var(--ink-3)}
+.dsum{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 2px}
 .close{
   flex:none;width:32px;height:32px;border-radius:50%;background:var(--card);
   border:1px solid var(--line-2);display:grid;place-items:center;color:var(--ink-2);
@@ -2391,6 +2392,18 @@ function openDetail(id){
     html += '<button class="d-back" id="d-back">'
          +  '<span aria-hidden="true">‹</span> 返回本周推荐</button>';
   }
+
+  /* 一句话结论（2026-12-08）：打开详情第一眼就该知道"能不能带狗、能不能过夜、多远"，
+     原来要往下滚过按钮和照片才看得到——而这三条正是决定去不去的全部依据。 */
+  var _sum = [];
+  var _dl = DOG_LABEL[dk], _nl = NIGHT_LABEL[nk];
+  if (_dl) _sum.push('<span class="tag ' + _dl[1] + '">' + esc(_dl[0]) + '</span>');
+  if (_nl) _sum.push('<span class="tag ' + _nl[1] + '">' + esc(_nl[0]) + '</span>');
+  var _h = (d || {}).hours_oneway;
+  if (typeof _h === "number" && _h > 0) {
+    _sum.push('<span class="tag n">车程 ' + (_h.toFixed(1).replace(/\.0$/, "")) + ' 小时</span>');
+  }
+  if (_sum.length) html += '<div class="dsum">' + _sum.join("") + '</div>';
 
   /* 加入行程放在最上面：先决定"去不去"，再看细节 */
   var inT = inTrip(s.id);
@@ -5350,4 +5363,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261208T1734 -->
+<!-- rebuild-trigger 20261208T1805 -->
