@@ -315,7 +315,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .card-body{flex:1;min-width:0}
 /* 出发地可点：真实路网车程只对上海存在，换地方就只能按直线估 */
 .origin-btn{
-  display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;
+  /* 点击区 16px → 32px（2026-12-09 实测：这一行只有 16px 高，手机上最常点错的
+     就是它——"从上海出发"要打开换出发地的面板）。用负 margin 把视觉位置还原，
+     尺寸变大而版面不动。 */
+  display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:8px 0;margin:-8px 0;
   font-family:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer;
   max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
@@ -5392,4 +5395,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T0255 -->
+<!-- rebuild-trigger 20261209T0554 -->
