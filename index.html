@@ -5076,7 +5076,10 @@ function paintDogGap(subEl, n){
     });
     subEl.parentNode.insertBefore(a, subEl.nextSibling);
   }
-  a.textContent = "看这 " + n + " 个 ›";
+  /* 措辞要跟点击结果对得上（2026-12-08）：原来写「看这 24 个」，
+     点了却出来 75 张——24 是"过夜/实拍/5h 都齐"的子集，筛选器没有这么细。
+     数字对不上，比没有入口更让人起疑，所以写成它真正给出的范围。 */
+  a.textContent = "犬政策没写的 " + n + " 个在这批里 ›";
 }
 
 /* 换一批只换显示，不重算：PLAN.allBuilt 已经排好序，翻页是纯前端动作 */
@@ -5389,4 +5392,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261208T2055 -->
+<!-- rebuild-trigger 20261208T2149 -->
