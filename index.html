@@ -879,6 +879,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .shell[data-view="long"] .longview{display:flex;flex-direction:column;min-height:0;flex:1}
 .long-hols{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 4px}
 .long-sub{font-size:12.5px;color:var(--ink-2);padding:0 14px 8px}
+.long-paces{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 14px 8px}
+.long-paces-label{font-size:12px;color:var(--ink-3)}
 .viewtabs{display:none}
 
 @media (max-width:859px){
@@ -5300,7 +5302,17 @@ var HOLIDAYS = [
   { name: "劳动节", s: "2027-05-01", e: "2027-05-05", days: 5 },
   { name: "国庆",  s: "2027-10-01", e: "2027-10-07", days: 7 }
 ];
-var LONG = { idx: null, holiday: null, plans: [] };
+/* 节奏（2026-12-09 owner：「我们不限制吧 按照紧凑 休闲 适中 来让用户自己选择吧」）。
+   之前是我替用户定了"每天约 1.4 站"，但紧凑还是休闲是人的偏好，不是数据能判的
+   ——同一份片区数据，有人想一天两个点、有人想一天就待一个地方。
+   站数 = 天数 × 每天站数：休闲 1.0、适中 1.4、紧凑 2.0。 */
+var LONG_PACE = {
+  "休闲": { per: 1.0, note: "每天 1 站，一个地方待透" },
+  "适中": { per: 1.4, note: "每天 1–2 站，玩得住也走得动" },
+  "紧凑": { per: 2.0, note: "每天 2 站，尽量多跑" }
+};
+var LONG_PACES = ["休闲", "适中", "紧凑"];
+var LONG = { idx: null, holiday: null, plans: [], pace: "适中" };
 
 function longBand(days){
   /* 天数 → 单程车程区间。两条约束同时成立：
@@ -5372,9 +5384,22 @@ function buildLong(idx){
 
   /* 排序：证据强度优先，其次"站多"。没有过夜说法的片区直接不出现——
      开 600 公里去一个不知道能不能睡的地方，不叫路线，叫赌博。 */
+  /* 排序还要看片区**撑不撑得起所选节奏**：紧凑档要 18 站，池州只有 7 个点，
+     排第一就只能给 7 站，"紧凑"三个字落空（2026-12-09 实测春节即如此）。
+     用 q × 填充率排名，填充率 = min(1, 片区点数 / 预算)。 */
+  var perNow = (LONG_PACE[LONG.pace] || LONG_PACE["适中"]).per;
+  var budgetNow = Math.max(2, Math.round(h.days * perNow));
+  clusters.forEach(function(c){
+    c.fill = Math.min(1, c.rich / budgetNow);
+    /* 先看"够不够用"，再比证据：填充率 0.54 的片区排第一，等于承诺 13 站却只能给 7 站，
+       剩下六天全靠"自由安排"——那不是方案。分档比较，避免分数被 q 的差距抹平。 */
+    c.fillBucket = c.fill >= 0.9 ? 2 : (c.fill >= 0.6 ? 1 : 0);
+    c.rank = c.q * (0.6 + 0.4 * c.fill);
+  });
   var ok = clusters.filter(function(c){ return c.sleeps.length >= 1; })
                    .sort(function(a,b){
-                     if(b.q !== a.q) return b.q - a.q;
+                     if(b.fillBucket !== a.fillBucket) return b.fillBucket - a.fillBucket;
+                     if(b.rank !== a.rank) return b.rank - a.rank;
                      return b.rich - a.rich;
                    });
   /* 同一个城市只留一条：60km 聚类会把"宣城"拆成两片（一片在泾县、一片在宁国），
@@ -5388,19 +5413,30 @@ function buildLong(idx){
 
   LONG.plans = ok.map(function(c){
     var stops = c.spots.slice().sort(function(a,b){ return spotH(a) - spotH(b); });
-    /* 天数分配：D1 到（1 站）、中间每天 2 站、最后一天 1 站返程 */
-    /* 站数上限：9 天塞 16 站等于每天换地方，狗和人都撑不住。
-       经验值约"每天 1.4 站"：3 天 4 站、5 天 7 站、7 天 10 站、9 天 13 站。 */
-    var cap = Math.min(1 + Math.max(0, h.days - 2) * 2 + 1,
-                       Math.max(2, Math.round(h.days * 1.4)));
-    stops = stops.slice(0, Math.min(cap, stops.length));
+    /* 站数预算 = 天数 × 节奏；分配是 D1 到（1 站）、最后一天返程（1 站），
+       中间的天**均分**剩下的——紧凑档不会出现"前两天塞满、最后两天没地方去"。 */
+    var per = (LONG_PACE[LONG.pace] || LONG_PACE["适中"]).per;
+    var budget = Math.max(2, Math.round(h.days * per));
+    stops = stops.slice(0, Math.min(budget, stops.length));
     var days = [];
-    var i = 0;
-    for(var d = 1; d <= h.days; d++){
-      if(d === 1) days.push(stops.slice(0, 1)), i = 1;
-      else if(d === h.days) days.push(stops.slice(i, i + 1)), i += 1;
-      else days.push(stops.slice(i, i + 2)), i += 2;
+    /* 首尾各留几站：到达日要开 3–6 小时车，返程日要赶回上海，这两天的站数不该
+       和中间的赶路日一样多。紧凑档才允许首尾各 2 站。
+       第一版把剩余的**全压给中间**，3 天紧凑档就变成 D1 1 站、D2 4 站、D3 1 站
+       （2026-12-09 截图可见），一天跑四个点不是"紧凑"是受罪。 */
+    var heavy = Math.round(per) >= 2 ? 2 : 1;
+    days.push(stops.slice(0, heavy));
+    var i = heavy;
+    var mid = Math.max(0, h.days - 2);
+    var remaining = Math.max(0, stops.length - heavy * 2);
+    var base = mid ? Math.floor(remaining / mid) : 0;
+    var extra = mid ? remaining - base * mid : 0;
+    for(var d = 0; d < mid; d++){
+      var take = base + (d < extra ? 1 : 0);
+      days.push(stops.slice(i, i + take));
+      i += take;
     }
+    days.push(stops.slice(Math.min(i, stops.length),
+                          Math.min(i + heavy, stops.length)));
     /* 每晚睡哪：长假 9 天要 8 晚，只说"片区内 35 个能睡"等于没说。
        按当天最后一站就近取一个还没用过的能睡点，没有就留空（不硬凑）。
        直线距离不代表车程，所以措辞用"就近"，不写具体分钟。 */
@@ -5448,7 +5484,12 @@ function longPlanHTML(p, idx){
   var daysTxt = ['D1 到达'].concat(p.days.slice(1, h.days - 1).map(function(_, i){ return 'D' + (i + 2); }))
                 .concat([ 'D' + h.days + ' 返程' ]);
   var body = p.days.map(function(group, di){
-    if(!group.length) return "";
+    if(!group.length){
+      /* 片区点位不够铺满每一天时，别让日标从 D6 直接跳到 D9（2026-12-09 实测
+         春节 7 站 9 天就是这样）。空白天明确写成"自由安排"，人才知道可以歇。 */
+      if(di === 0 || di === p.days.length - 1) return "";
+      return '<div class="plan-daymark">D' + (di + 1) + ' · 自由安排（就近再挑）</div>';
+    }
     var sl = p.daySleep ? p.daySleep[di] : null;
     var mark = daysTxt[di] || ('D' + (di + 1));
     /* 睡点就是当天最后一站时，"直线 0km"是废话（第一版真写了，截图一看很蠢）。
@@ -5496,20 +5537,33 @@ function renderLong(){
       (i === LONG.idx ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</button>';
   }).join("");
   var head = '<div class="long-hols">' + chips + '</div>';
+  var paces = '<div class="long-paces"><span class="long-paces-label">节奏</span>' +
+    LONG_PACES.map(function(nm){
+      return '<button class="chip" data-long-pace="' + esc(nm) + '"' +
+        (nm === LONG.pace ? ' aria-pressed="true"' : '') + '>' + esc(nm) + '</button>';
+    }).join("") + '</div>';
   var sub = '<div class="long-sub">' + esc(h.name) + ' · ' + esc(md(h.s)) + '–' + esc(md(h.e)) +
     ' · ' + h.days + ' 天 · 距出发 ' + daysTo(h) + ' 天</div>';
-  var why = '<div class="plan-line"><b>口径</b>只放犬政策已核实的点；片区要至少 3 个点、' +
-    '且有过夜说法（野营/营地/住宿）。车程按单程算，不堵车也不含吃饭休息。</div>';
+  var why = '<div class="plan-line"><b>口径</b>' + esc(LONG.pace) + '＝' +
+    esc((LONG_PACE[LONG.pace] || {}).note || '') + '；只放犬政策已核实的点，' +
+    '片区要至少 3 个点且有过夜说法（野营/营地/住宿）。车程按单程算，不堵车也不含吃饭休息。</div>';
   var body = LONG.plans.length
     ? LONG.plans.map(longPlanHTML).join("")
     : '<div class="plan-loading">按这个口径暂时凑不出片区 —— 远线不将就，等数据补齐再来。</div>';
-  var html = head + sub + why + body;
+  var html = head + paces + sub + why + body;
   Array.prototype.forEach.call(boxes, function(b){ b.innerHTML = html; });
   var subEl = el("long-sub");
   if(subEl) subEl.textContent = h.name + " · " + md(h.s) + "–" + md(h.e) + " · " + h.days + " 天";
 }
 
 document.addEventListener("click", function(e){
+  var pb = e.target.closest && e.target.closest("[data-long-pace]");
+  if(pb){
+    e.preventDefault();
+    LONG.pace = pb.getAttribute("data-long-pace") || "适中";
+    renderLong();
+    return;
+  }
   var hb = e.target.closest && e.target.closest("[data-long-holiday]");
   if(hb){ e.preventDefault(); LONG.idx = parseInt(hb.getAttribute("data-long-holiday"), 10) || 0; renderLong(); return; }
   var lm = e.target.closest && e.target.closest("[data-longmap]");
@@ -5714,4 +5768,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T1744 -->
+<!-- rebuild-trigger 20261209T1803 -->
