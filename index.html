@@ -5396,7 +5396,7 @@ var LONG_PACE = {
   "紧凑": { per: 2.0, note: "每天 2 站，尽量多跑" }
 };
 var LONG_PACES = ["休闲", "适中", "紧凑"];
-var LONG = { idx: null, holiday: null, plans: [], pace: "适中" };
+var LONG = { idx: null, holiday: null, plans: [], pace: "适中", scene: "" };
 
 function longBand(days){
   /* 天数 → 单程车程区间。两条约束同时成立：
@@ -5440,6 +5440,9 @@ function buildLong(idx){
     if(s.geo_suspect) return false;
     if(s.kind === "transit") return false;
     if(/码头|停车场|公交|地铁|客运站|收费站|服务区|执法/.test(s.name)) return false;
+    /* 场景筛选（2026-12-10）：长假跑 500 公里，是为了"溯溪"还是"古村"，看的是两批地方。
+       场景是 OR 的成员，和周末推荐同一套词表（玩水/溯溪/露营/古村古镇/山野徒步…）。 */
+    if(LONG.scene && (s.scenes || []).indexOf(LONG.scene) < 0) return false;
     var hh = spotH(s);
     if(hh == null || hh < band[0] || hh > band[1]) return false;
     if(inBeen(s.id)) return false;
@@ -5710,6 +5713,32 @@ function renderLong(){
       (i === LONG.idx ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</button>';
   }).join("");
   var head = '<div class="long-hols">' + chips + '</div>';
+  /* 场景 chips：每个场景后面的数字是"这个假期窗口内、犬政策已核实、符合车程带的点数"，
+     不是全国总数——数字是帮人判断"这条线到底有没有得溯溪"，不是堆壮观。 */
+  var sceneLine = (function(){
+    var band = longBand(h.days);
+    var cnt = {};
+    (DATA.spots || []).forEach(function(sp){
+      if(!longDogOK(sp) || spotCoord(sp) == null || sp.geo_suspect) return;
+      if(sp.kind === "transit") return;
+      if(/码头|停车场|公交|地铁|客运站|收费站|服务区|执法/.test(sp.name)) return;
+      var hh = spotH(sp);
+      if(hh == null || hh < band[0] || hh > band[1]) return;
+      if(inBeen(sp.id)) return;
+      (sp.scenes || []).forEach(function(sc){ cnt[sc] = (cnt[sc] || 0) + 1; });
+    });
+    var list = ["玩水", "溯溪", "露营", "山野徒步", "古村古镇", "草坪遛弯"]
+      .filter(function(sc){ return (cnt[sc] || 0) >= 3; });
+    if(!list.length) return "";
+    return '<div class="long-paces"><span class="long-paces-label">想干啥</span>' +
+      '<button class="chip" data-long-scene=""' + (LONG.scene ? '' : ' aria-pressed="true"') +
+        '>不限</button>' +
+      list.map(function(sc){
+        return '<button class="chip" data-long-scene="' + esc(sc) + '"' +
+          (sc === LONG.scene ? ' aria-pressed="true"' : '') + '>' +
+          esc(sc) + ' <b>' + cnt[sc] + '</b></button>';
+      }).join("") + '</div>';
+  })();
   var paces = '<div class="long-paces"><span class="long-paces-label">节奏</span>' +
     LONG_PACES.map(function(nm){
       return '<button class="chip" data-long-pace="' + esc(nm) + '"' +
@@ -5717,19 +5746,21 @@ function renderLong(){
     }).join("") + '</div>';
   var sub = '<div class="long-sub">' + esc(h.name) + ' · ' + esc(md(h.s)) + '–' + esc(md(h.e)) +
     ' · ' + h.days + ' 天 · 距出发 ' + daysTo(h) + ' 天</div>';
-  var why = '<div class="plan-line"><b>口径</b>' + esc(LONG.pace) + '＝' +
+  var why = '<div class="plan-line"><b>口径</b>' + (LONG.scene ? '只看「' + esc(LONG.scene) + '」的点；' : '') + esc(LONG.pace) + '＝' +
     esc((LONG_PACE[LONG.pace] || {}).note || '') + '；只放犬政策已核实的点，' +
     '片区要至少 3 个点且有过夜说法（野营/营地/住宿）。车程按单程算，不堵车也不含吃饭休息。</div>';
   var body = LONG.plans.length
     ? LONG.plans.map(longPlanHTML).join("")
     : '<div class="plan-loading">按这个口径暂时凑不出片区 —— 远线不将就，等数据补齐再来。</div>';
-  var html = head + paces + sub + why + body;
+  var html = head + paces + sceneLine + sub + why + body;
   Array.prototype.forEach.call(boxes, function(b){ b.innerHTML = html; });
   var subEl = el("long-sub");
   if(subEl) subEl.textContent = h.name + " · " + md(h.s) + "–" + md(h.e) + " · " + h.days + " 天";
 }
 
 document.addEventListener("click", function(e){
+  var sb = e.target.closest && e.target.closest("[data-long-scene]");
+  if(sb){ e.preventDefault(); LONG.scene = sb.getAttribute("data-long-scene") || ""; renderLong(); return; }
   var pb = e.target.closest && e.target.closest("[data-long-pace]");
   if(pb){
     e.preventDefault();
@@ -5939,4 +5970,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0342 -->
+<!-- rebuild-trigger 20261210T0437 -->
