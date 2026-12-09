@@ -616,7 +616,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   transition:opacity .2s,transform .2s;z-index:9999;max-width:calc(100vw - 40px)}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 .toast button{flex:none;background:rgba(255,255,255,.22);border:0;color:#fff;font:inherit;
-  font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;cursor:pointer}
+  font-size:12px;font-weight:600;padding:5px 10px;min-height:32px;border-radius:7px;cursor:pointer}
 .been-chip{display:inline-flex;align-items:center;gap:4px;margin:0 6px 6px 0;padding:5px 4px 5px 10px;
   border:1px solid var(--line);border-radius:999px;background:var(--paper-2);font-size:12.5px;color:var(--ink-2)}
 .been-chip .bc-x{border:0;background:transparent;color:var(--ink-3);font:inherit;font-size:15px;
@@ -837,7 +837,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
    形状改成两行：主操作自己占一行，两个次要操作平分下一行。 */
 .plan-acts{flex-wrap:wrap}
 .plan-acts .plan-to-trip{flex:1 1 100%}
-.plan-acts .plan-loc,.plan-acts .plan-ics{flex:1 1 0;margin-top:8px}
+/* 触控目标（2026-12-09 实测 23px）：这两键是方案卡上的「地图上看这条」「存进日历」，
+   点它们的正是"看完就走"的时刻，太扁容易点空。抬到 32px。 */
+.plan-acts .plan-loc,.plan-acts .plan-ics{flex:1 1 0;margin-top:8px;min-height:32px}
 .plan-loc{flex:none;padding:0 14px;border-radius:12px;border:1px dashed var(--line-2);
   background:transparent;color:var(--brand);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .plan-loc:active{background:var(--brand-soft)}
@@ -5423,4 +5425,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T1041 -->
+<!-- rebuild-trigger 20261209T1047 -->
