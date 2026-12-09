@@ -4732,12 +4732,29 @@ function wdayHTML(d, label){
 /* 挑一张"看得出这是哪儿"的图：小红书首图常是带大字封面或自拍，做缩略图很糟；
    高德商户图通常是地点本身。都没有才退回小红书第 2 张（跳过封面）。
    列表卡片和推荐卡片共用这一套，免得两处各挑一张、说的不是一回事。 */
+/* 缩略图别是盘菜（2026-12-09）：长假卡第一次带图，第一张就是农家菜特写——
+   小红书笔记里有大量"吃饭/住宿/攻略封面"，按"第 2 张"取纯靠位置，取到什么算什么。
+   这里先挑**标题像风景**的那张（山/湖/溪/草/营/日落…），标题里带吃住字样的
+   往后放；一个能用的都没有才退回原来的取法。只在长假日程图上生效过，
+   周末推荐共用同一个函数，等于两边一起受益。 */
+var THUMB_GOOD = /山|湖|水库|溪|谷|草|营|风景|日落|日出|晨|雾|雪|海|河|林|徒步|野|露营|溪谷|潭/;
+var THUMB_BAD = /菜|餐|吃|饭|食|小吃|民宿|房间|床|卫生|攻略|清单|合集|路线|盘点|怎么去/;
 function pickThumb(s){
   var ph = s && s.photos && s.photos.length ? s.photos : null;
   if(!ph) return null;
   var gd = ph.filter(function(p){ return p.src !== "小红书"; });
   var xh = ph.filter(function(p){ return p.src === "小红书"; });
-  return (gd[0] || xh[1] || xh[0] || ph[0]).url;
+  var scenic = xh.filter(function(p){
+    var t = p.title || "";
+    return THUMB_GOOD.test(t) && !THUMB_BAD.test(t);
+  });
+  var fallback = xh[1] || xh[0] || ph[0];
+  /* 挑不出风景图、退回位置取法时，若那篇笔记的标题明摆着是吃/住/攻略，
+     宁可不给图也不给一张炒青菜——推荐卡上空一格不显眼，一张菜照很显眼。 */
+  if(!scenic.length && fallback && THUMB_BAD.test(fallback.title || "")) fallback = null;
+  var pick = scenic[0] || fallback;
+  if(!pick) return gd[0] ? gd[0].url : null;
+  return (gd[0] || pick).url;
 }
 
 /* 推荐卡加一排站点的实拍图（2026-11-23）：以前三条路线全是文字，
@@ -5555,7 +5572,11 @@ function longPlanHTML(p, idx){
      第一版写"湖州 · 68 个点"，卡片里只排了 4 站，读起来像"要跑 68 个地方"
      （2026-12-09 截图发现）。片区多大写在副行。 */
   var nStops = 0;
-  p.days.forEach(function(g){ nStops += g.length; });
+  var flat = [];
+  p.days.forEach(function(g){
+    nStops += g.length;
+    g.forEach(function(x){ flat.push(x); });
+  });
   var left = daysTo(h);
   var wx = left > 16
     ? '离出发还有 ' + left + ' 天，天气预报还没出来 —— 出发前 3 天再看一眼当时的情况。'
@@ -5566,6 +5587,9 @@ function longPlanHTML(p, idx){
     '<div class="plan-why">' + esc(md(h.s)) + '–' + esc(md(h.e)) + ' · ' + h.days +
       ' 天 · 最远单程 ' + esc(hm(p.maxH)) + ' · 片区里 ' + p.c.rich + ' 个点、' +
       p.c.sleeps.length + ' 个能睡</div>' +
+    /* 远线跑 500 公里，先看到图再决定去不去才有意义。周末推荐早就有这条图带，
+       长假卡第一版没有——两边观感差一整代（2026-12-09 补齐）。 */
+    planThumbsHTML({ stops: flat.map(function(x){ return { s: x }; }) }) +
     '<ul class="plan-stops">' + body + '</ul>' +
     '<div class="plan-line"><b>睡哪</b>' + sleep +
       (p.missNight ? '；<b>另有 ' + p.missNight + ' 晚</b>这片区附近没有核实过的住处，' +
@@ -5816,4 +5840,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T1931 -->
+<!-- rebuild-trigger 20261209T2024 -->
