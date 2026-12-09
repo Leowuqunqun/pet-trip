@@ -5560,7 +5560,10 @@ function buildLong(idx){
        按当天最后一站就近取一个还没用过的能睡点，没有就留空（不硬凑）。
        直线距离不代表车程，所以措辞用"就近"，不写具体分钟。 */
     var usedSleep = {};
-    var daySleep = days.map(function(g){
+    var daySleep = days.map(function(g, di){
+      /* 返程日不订房（2026-12-10）：最后一天是开回上海的日子，
+         更早的版本给最后一天也配了"宿 XX"，读起来像"返程日还要住一晚"。 */
+      if(di === days.length - 1) return null;
       if(!g.length) return null;
       var last = g[g.length - 1];
       var lc = spotCoord(last);
@@ -5576,7 +5579,9 @@ function buildLong(idx){
       if(best && bd < 40) usedSleep[best.id] = 1;
       return (best && bd < 40) ? { s: best, km: bd } : null;
     });
-    var missNight = daySleep.filter(function(x){ return !x; }).length;
+    /* 只数**真正要睡的夜**：3 天 2 晚、9 天 8 晚，最后一天不计 */
+    var missNight = daySleep.slice(0, Math.max(0, days.length - 1))
+                            .filter(function(x){ return !x; }).length;
     return { c: c, days: days, daySleep: daySleep, missNight: missNight,
              totalKm: Math.round(totalKm),
              maxH: Math.max.apply(null, stops.map(spotH)),
@@ -5612,6 +5617,24 @@ function longPlanHTML(p, idx){
     }
     var sl = p.daySleep ? p.daySleep[di] : null;
     var mark = daysTxt[di] || ('D' + (di + 1));
+    /* 当天要开多远（2026-12-10）：日标只写"宿哪儿"，没人知道这一天在车上待多久。
+       口径 = 从**昨天最后一站**开到今天第一站，再加今天站与站之间，单位是直线公里
+       ——山区直线 20km 可能开一小时，所以只写"直线"，绝不冒充车程。
+       D1 不写：D1 的来路是"从上海开过来"，卡片副行的「最远单程」已经说了。 */
+    (function(){
+      var km = 0, broke = false;
+      if(di > 0){
+        var prevDay = p.days[di - 1];
+        var prevLast = prevDay && prevDay.length ? prevDay[prevDay.length - 1] : null;
+        var a0 = prevLast && spotCoord(prevLast), b0 = spotCoord(group[0]);
+        if(a0 && b0) km += haversineKm(a0, b0); else if(prevLast) broke = true;
+      }
+      for(var gi = 1; gi < group.length; gi++){
+        var g1 = spotCoord(group[gi - 1]), g2 = spotCoord(group[gi]);
+        if(g1 && g2) km += haversineKm(g1, g2); else broke = true;
+      }
+      if(km >= 1) mark += ' · 当天直线约 ' + Math.round(km) + 'km' + (broke ? '（有站缺坐标）' : '');
+    })();
     /* 睡点就是当天最后一站时，"直线 0km"是废话（第一版真写了，截图一看很蠢）。
        同一个地点就只写名字，不同地点才标直线距离。 */
     if(sl) mark += ' · 宿 ' + sl.s.name + (sl.km >= 1.5 ? '（直线 ' + sl.km.toFixed(0) + 'km）' : '');
@@ -5894,4 +5917,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0021 -->
+<!-- rebuild-trigger 20261210T0103 -->
