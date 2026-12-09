@@ -1326,6 +1326,15 @@ function srcLabel(s){
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function fmtClock(hourFloat){
+  /* 把 9.25 这样的时刻写成 09:15；超过 24 的归到当天（一个人不可能 27 点出发） */
+  if(hourFloat == null) return "";
+  var x = Math.max(0, Math.min(23.99, hourFloat));
+  var hh = Math.floor(x), mm = Math.round((x - hh) * 60);
+  if(mm === 60){ hh += 1; mm = 0; }
+  return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+}
+
 function hm(h){var t=Math.round(h*60);return Math.floor(t/60)+"h"+(t%60?String(t%60).padStart(2,"0"):"");}
 /* 卡片上的车程用中文读法：0h27 是机器写法，27 分 才是人话 */
 function hmCN(h){
@@ -5672,6 +5681,19 @@ function longPlanHTML(p, idx){
       (p.missNight ? '；<b>另有 ' + p.missNight + ' 晚</b>这片区附近没有核实过的住处，' +
         '得自己订民宿或县城酒店' : '') + '</div>' +
     '<div class="plan-line"><b>天气</b>' + esc(wx) + '</div>' +
+    /* 返程提醒（2026-12-10）：长假最后一天要开回上海，可"几点必须出发"从来没人说过。
+       口径 = 最后一站→上海的单程车程（建库时按真实路网算的 hours_oneway），
+       想 18:00 前到家就倒推最晚出发时刻。查不到车程的点不写，不估算。 */
+    (function(){
+      var lastDay = p.days[p.days.length - 1] || [];
+      var tail = lastDay.length ? lastDay[lastDay.length - 1] : flat[flat.length - 1];
+      var hh = tail ? spotH(tail) : null;
+      if(hh == null) return "";
+      var latest = 18 - hh;
+      var when = latest <= 0 ? "天黑前就到不了家（单程就超过 18 小时）"
+               : "想 18:00 前到家，最后一天 " + fmtClock(latest) + " 前从 " + esc(tail.name) + " 出发";
+      return '<div class="plan-line"><b>返程</b>最后一站回上海约 ' + esc(hm(hh)) + '，' + when + '</div>';
+    })() +
     '<div class="plan-acts">' +
       '<button class="plan-loc" data-longmap="' + idx + '">地图上看这条线</button>' +
     '</div></div>';
@@ -5917,4 +5939,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0103 -->
+<!-- rebuild-trigger 20261210T0152 -->
