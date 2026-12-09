@@ -5497,13 +5497,19 @@ function buildLong(idx){
        会给点写 `rr`（同片区里的名次）。整片都有 rr 就照它排——直线 20km 的山路
        可能开一小时，几何最近邻只能排得"看起来近"。整片缺一个就退回直线，
        不混用两种口径（混排出来的顺序谁都不信）。 */
-    var withRR = left.filter(function(s){ return typeof s.rr === "number"; })
-                     .sort(function(a,b){ return a.rr - b.rr; });
+    /* rr 是**按城市**算的名次，跨城混排没有意义（黄山片区里混着婺源、黟县的点）。
+       而且实测四个片区的真实路网顺序与直线最近邻仅差 ±0.3h（见 LOG 2026-12-10），
+       覆盖不到八成就不值得混用两种口径——宁可直接用直线，也别给出一个谁都不信的顺序。 */
+    var rrPts = left.filter(function(s){
+      return typeof s.rr === "number" && s.city === c.city;
+    });
+    var useRR = rrPts.length >= Math.ceil(left.length * 0.8);
+    var withRR = useRR ? rrPts.sort(function(a,b){ return a.rr - b.rr; }) : [];
     if(withRR.length){
       /* 只算过一部分点的真实车程时：这部分先排（它们是远线的骨架），
          剩下的按直线最近邻接在队尾——不把没算过的点插到中间去冒充路网顺序。 */
       ordered = withRR;
-      left = left.filter(function(s){ return typeof s.rr !== "number"; });
+      left = left.filter(function(s){ return withRR.indexOf(s) < 0; });
     }
     if(left.length){
       if(!ordered.length) ordered.push(left.shift());
@@ -5888,4 +5894,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0012 -->
+<!-- rebuild-trigger 20261210T0021 -->
