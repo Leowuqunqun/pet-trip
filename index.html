@@ -883,7 +883,14 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .long-hols{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 4px}
 .long-sub{font-size:12.5px;color:var(--ink-2);padding:0 14px 8px}
 .long-paces{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 14px 8px}
-.long-paces-label{font-size:12px;color:var(--ink-3)}
+.long-paces-label{font-size:12px;color:var(--ink-3);flex:none}
+/* 场景 chip 比起节奏多得多（6–7 个），390px 下换行会折成 4 行，把第一张卡片压到
+   屏幕下半截（2026-12-10 截图）。改一行横滑：不换行、可以划，滚动条不占位。 */
+.long-scenes{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch}
+.long-scenes::-webkit-scrollbar{display:none}
+.long-scenes .chip{flex:none;white-space:nowrap}
+.long-scenes .chip b{font-weight:600;opacity:.75;margin-left:2px}
 .viewtabs{display:none}
 
 @media (max-width:859px){
@@ -5730,7 +5737,7 @@ function renderLong(){
     var list = ["玩水", "溯溪", "露营", "山野徒步", "古村古镇", "草坪遛弯"]
       .filter(function(sc){ return (cnt[sc] || 0) >= 3; });
     if(!list.length) return "";
-    return '<div class="long-paces"><span class="long-paces-label">想干啥</span>' +
+    return '<div class="long-paces long-scenes"><span class="long-paces-label">想干啥</span>' +
       '<button class="chip" data-long-scene=""' + (LONG.scene ? '' : ' aria-pressed="true"') +
         '>不限</button>' +
       list.map(function(sc){
@@ -5970,4 +5977,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0437 -->
+<!-- rebuild-trigger 20261210T0532 -->
