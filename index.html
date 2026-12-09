@@ -5303,11 +5303,16 @@ var HOLIDAYS = [
 var LONG = { idx: null, holiday: null, plans: [] };
 
 function longBand(days){
-  /* 天数 → 单程车程区间。3 天不敢让人开到 8 小时：来回 16 小时，落地只剩一天。 */
-  if(days >= 9) return [4, 12];
-  if(days >= 7) return [4, 11];
-  if(days >= 5) return [3, 8];
-  return [2.5, 6];
+  /* 天数 → 单程车程区间。两条约束同时成立：
+     1) 不能让人把假期全花在路上：3 天来回 ≤13h，落地还有一整天；
+     2) **必须比周末远**——3 天的下界放到 3.5h，否则排出来的还是湖州/安吉这种
+        "周末就能去"的地方，长假这一层就没有意义了（2026-12-09 第一版
+        2.5h 下界，六条线全是江浙沪近郊，等于把周末推荐换个皮）。
+     区间是按现有数据量的实测结果定的（片区数：3.5-6.5h=13、4-9h=22、5-12h=20）。 */
+  if(days >= 9) return [5, 12];
+  if(days >= 7) return [5, 11.5];
+  if(days >= 5) return [4.5, 9];
+  return [3.5, 6.5];
 }
 
 function longNextIdx(){
@@ -5371,12 +5376,23 @@ function buildLong(idx){
                    .sort(function(a,b){
                      if(b.q !== a.q) return b.q - a.q;
                      return b.rich - a.rich;
-                   }).slice(0, 6);
+                   });
+  /* 同一个城市只留一条：60km 聚类会把"宣城"拆成两片（一片在泾县、一片在宁国），
+     排出来就是两条都叫宣城的路线，用户看到只会觉得重复。 */
+  var seenCity = {};
+  ok = ok.filter(function(c){
+    if(seenCity[c.city]) return false;
+    seenCity[c.city] = 1;
+    return true;
+  }).slice(0, 6);
 
   LONG.plans = ok.map(function(c){
     var stops = c.spots.slice().sort(function(a,b){ return spotH(a) - spotH(b); });
     /* 天数分配：D1 到（1 站）、中间每天 2 站、最后一天 1 站返程 */
-    var cap = 1 + Math.max(0, h.days - 2) * 2 + 1;
+    /* 站数上限：9 天塞 16 站等于每天换地方，狗和人都撑不住。
+       经验值约"每天 1.4 站"：3 天 4 站、5 天 7 站、7 天 10 站、9 天 13 站。 */
+    var cap = Math.min(1 + Math.max(0, h.days - 2) * 2 + 1,
+                       Math.max(2, Math.round(h.days * 1.4)));
     stops = stops.slice(0, Math.min(cap, stops.length));
     var days = [];
     var i = 0;
@@ -5405,7 +5421,8 @@ function buildLong(idx){
       if(best && bd < 40) usedSleep[best.id] = 1;
       return (best && bd < 40) ? { s: best, km: bd } : null;
     });
-    return { c: c, days: days, daySleep: daySleep,
+    var missNight = daySleep.filter(function(x){ return !x; }).length;
+    return { c: c, days: days, daySleep: daySleep, missNight: missNight,
              maxH: Math.max.apply(null, stops.map(spotH)),
              sleeps: c.sleeps.slice(0, 3) };
   }).filter(function(p){ return p.days.length && p.days[0].length; });
@@ -5459,7 +5476,9 @@ function longPlanHTML(p, idx){
       ' 天 · 最远单程 ' + esc(hm(p.maxH)) + ' · 片区里 ' + p.c.rich + ' 个点、' +
       p.c.sleeps.length + ' 个能睡</div>' +
     '<ul class="plan-stops">' + body + '</ul>' +
-    '<div class="plan-line"><b>睡哪</b>' + sleep + '</div>' +
+    '<div class="plan-line"><b>睡哪</b>' + sleep +
+      (p.missNight ? '；<b>另有 ' + p.missNight + ' 晚</b>这片区附近没有核实过的住处，' +
+        '得自己订民宿或县城酒店' : '') + '</div>' +
     '<div class="plan-line"><b>天气</b>' + esc(wx) + '</div>' +
     '<div class="plan-acts">' +
       '<button class="plan-loc" data-longmap="' + idx + '">地图上看这一片</button>' +
@@ -5695,4 +5714,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T1737 -->
+<!-- rebuild-trigger 20261209T1744 -->
