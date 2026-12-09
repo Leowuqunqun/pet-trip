@@ -5493,8 +5493,20 @@ function buildLong(idx){
        这是贪心最近邻，不保证全局最优（那是旅行商问题），但折返肉眼可见地少，
        而且不需要任何外部额度。真正的车程链要等 00:00 额度重置后按路段算。 */
     var ordered = [], left = c.spots.slice().sort(function(a,b){ return spotH(a) - spotH(b); });
+    /* 真实路网顺序优先（2026-12-10）：pipeline 用腾讯/高德/OSRM 算过两两驾车时长后，
+       会给点写 `rr`（同片区里的名次）。整片都有 rr 就照它排——直线 20km 的山路
+       可能开一小时，几何最近邻只能排得"看起来近"。整片缺一个就退回直线，
+       不混用两种口径（混排出来的顺序谁都不信）。 */
+    var withRR = left.filter(function(s){ return typeof s.rr === "number"; })
+                     .sort(function(a,b){ return a.rr - b.rr; });
+    if(withRR.length){
+      /* 只算过一部分点的真实车程时：这部分先排（它们是远线的骨架），
+         剩下的按直线最近邻接在队尾——不把没算过的点插到中间去冒充路网顺序。 */
+      ordered = withRR;
+      left = left.filter(function(s){ return typeof s.rr !== "number"; });
+    }
     if(left.length){
-      ordered.push(left.shift());
+      if(!ordered.length) ordered.push(left.shift());
       while(left.length){
         var cur = spotCoord(ordered[ordered.length - 1]);
         var bi = 0, bd = 1e18;
@@ -5876,4 +5888,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T2307 -->
+<!-- rebuild-trigger 20261210T0012 -->
