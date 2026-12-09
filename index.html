@@ -710,7 +710,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .trip-sheet .to-line{margin:0;flex:1;min-width:180px;font-size:12.5px;line-height:1.6;color:var(--ink-2)}
 .trip-sheet .to-line b{color:var(--ink)}
 .trip-sheet .to-note{display:block;margin-top:2px;color:var(--ink-3);font-size:11px}
-.trip-sheet .more-btn{margin:0 0 0 6px;padding:0;border:0;background:transparent;color:var(--brand);
+/* 触控目标（2026-12-09 实测 62×20）：外扩 + 负 margin，行高不变 */
+.trip-sheet .more-btn{margin:-6px 0 0 6px;padding:6px 0;border:0;background:transparent;color:var(--brand);
   font:inherit;font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
   white-space:nowrap;flex:none}
 .trip-sheet .trip-warn{margin:14px 0 4px;border-radius:12px;padding:11px 13px;font-size:12.5px;line-height:1.6}
@@ -721,8 +722,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   font:inherit;font-size:15px;font-weight:600;padding:14px 0;cursor:pointer;letter-spacing:.02em}
 .ts-foot .primary:active{background:var(--brand-2)}
 .ts-quiet{display:flex;justify-content:space-between;margin-top:9px}
+/* 触控目标（2026-12-09 实测 28px）：这一排里「清空」「删除这份」都是破坏性动作，
+   28px 是最容易点错的高度——抬到 32px，横向 padding 略加，行内平分不变。 */
 .ts-quiet button{border:0;background:transparent;color:var(--ink-3);font:inherit;font-size:12.5px;
-  padding:4px 2px;cursor:pointer}
+  min-height:32px;padding:6px 4px;cursor:pointer}
 .trip-actions{display:flex;gap:8px;margin-top:16px}
 .trip-actions button{flex:1;border:1px solid var(--line-2);background:var(--paper-2);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer}
 .trip-actions .primary{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -3523,8 +3526,16 @@ function bindTrip(){
     var b = e.target.closest("[data-rm]"); if(!b) return;
     toggleTrip(b.getAttribute("data-rm"));
   });
+  /* 清空是破坏性动作（2026-12-09）：原来点一下就没了，没有任何回退。
+     现在给 6 秒「撤销」——比弹确认框轻，也不打断手上在看的东西。 */
   el("trip-clear").addEventListener("click", function(){
+    if(!STATE.trip.length) return;
+    var prev = STATE.trip.slice();
     STATE.trip = []; saveTrip(); renderTrip(); renderTripPanel();
+    toast("已清空这趟行程", { label: "撤销", stay: 6000, onTap: function(){
+      STATE.trip = prev.slice(); saveTrip(); renderTrip(); renderTripPanel();
+      el("trip-panel").classList.add("open");
+    }});
   });
   el("trip-share").addEventListener("click", shareTrip);
   el("trip-share-panel").addEventListener("click", shareTrip);
@@ -5412,4 +5423,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T1035 -->
+<!-- rebuild-trigger 20261209T1041 -->
