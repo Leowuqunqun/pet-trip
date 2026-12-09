@@ -779,7 +779,11 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 /* 「这周想干嘛」（2026-11-30）：推荐池一直是"江浙沪皖 + 天气闸门"，没有玩法维度。
    可人这周想玩水，和想爬山，看的是两批地方。chip 直接筛候选池，不是筛卡片。 */
 .plan-scenes{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
-.plan-scenes button{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer;
+/* 触控目标（2026-12-09 实测：这排是首页最先点的地方，却只有 29px 高）：
+   抬到 34px。只加纵向，横向几乎不变，两行布局不动。 */
+.plan-scenes button{font:inherit;font-size:12px;min-height:34px;padding:0 11px;border-radius:999px;cursor:pointer;
+  /* 显示模型一改成 flex，名字和数字就会换行——必须显式 nowrap */
+  box-sizing:border-box;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;
   border:1px solid var(--line-2);background:#fff;color:var(--ink-2);white-space:nowrap}
 .plan-scenes button i{font-style:normal;font-size:11px;color:var(--ink-3);margin-left:3px}
 .plan-scenes button.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
@@ -5403,4 +5407,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T0723 -->
+<!-- rebuild-trigger 20261209T0852 -->
