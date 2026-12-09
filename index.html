@@ -5608,14 +5608,25 @@ function buildLong(idx){
   }).filter(function(p){ return p.days.length && p.days[0].length; });
 }
 
-function longStopHTML(s){
+function longStopHTML(s, prev){
   var k = dogKey(s), nk = nightKey(s);
   var photos = (s.photos || []).length;
   var bits = [DOG_LABEL[k][0], NIGHT_LABEL[nk][0]];
   if(photos) bits.push("有实拍 " + photos);
+  /* 站与站之间多远（2026-12-10）：只写"单程 3h30"是离上海的距离，
+     到了当地要开多久完全是另一件事。上一站存在时补一句直线距离，
+     写"直线"而不是分钟：山路直线 20km 可能开一小时，别冒充车程。 */
+  var leg = "";
+  if(prev){
+    var a = spotCoord(prev), b = spotCoord(s);
+    if(a && b){
+      var d = haversineKm(a, b);
+      leg = d < 0.6 ? ' · 与上一站同一处' : ' · 距上一站直线 ' + (d < 10 ? d.toFixed(1) : Math.round(d)) + 'km';
+    }
+  }
   return '<li class="plan-stop" data-id="' + esc(s.id) + '">' +
     '<div class="ps-name">' + esc(s.name) + '</div>' +
-    '<div class="ps-meta">单程 ' + hm(spotH(s)) + ' · ' + esc(s.city || s.province || "") + '</div>' +
+    '<div class="ps-meta">单程 ' + hm(spotH(s)) + ' · ' + esc(s.city || s.province || "") + leg + '</div>' +
     '<div class="ps-why">' + bits.map(function(b){
       return '<span>' + esc(b) + '</span>';
     }).join("") + '</div>' +
@@ -5657,8 +5668,13 @@ function longPlanHTML(p, idx){
     /* 睡点就是当天最后一站时，"直线 0km"是废话（第一版真写了，截图一看很蠢）。
        同一个地点就只写名字，不同地点才标直线距离。 */
     if(sl) mark += ' · 宿 ' + sl.s.name + (sl.km >= 1.5 ? '（直线 ' + sl.km.toFixed(0) + 'km）' : '');
+    /* 跨天也要接得上：当天第一站的"上一站"是昨天最后一站 */
+    var prevDayLast = di > 0 && p.days[di - 1].length
+      ? p.days[di - 1][p.days[di - 1].length - 1] : null;
     return '<div class="plan-daymark">' + esc(mark) + '</div>' +
-      group.map(longStopHTML).join("");
+      group.map(function(st, si){
+        return longStopHTML(st, si === 0 ? prevDayLast : group[si - 1]);
+      }).join("");
   }).join("");
   var sleep = p.sleeps.length
     ? p.sleeps.map(function(s){ return esc(s.name) + '（' + esc(NIGHT_LABEL[nightKey(s)][0]) + '）'; }).join("、")
@@ -5977,4 +5993,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0532 -->
+<!-- rebuild-trigger 20261210T0626 -->
