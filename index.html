@@ -5487,12 +5487,38 @@ function buildLong(idx){
   }).slice(0, 6);
 
   LONG.plans = ok.map(function(c){
-    var stops = c.spots.slice().sort(function(a,b){ return spotH(a) - spotH(b); });
+    /* 站序（2026-12-09）：原来只按"离上海多远"升序排，同片区内的点会来回折返——
+       一条黄山 13 站的线，可能第 3 站和第 9 站在同一条沟的两头。
+       改成：**最近的当第一站**（D1 到达），之后每步走"离当前位置最近且没去过"的点。
+       这是贪心最近邻，不保证全局最优（那是旅行商问题），但折返肉眼可见地少，
+       而且不需要任何外部额度。真正的车程链要等 00:00 额度重置后按路段算。 */
+    var ordered = [], left = c.spots.slice().sort(function(a,b){ return spotH(a) - spotH(b); });
+    if(left.length){
+      ordered.push(left.shift());
+      while(left.length){
+        var cur = spotCoord(ordered[ordered.length - 1]);
+        var bi = 0, bd = 1e18;
+        for(var k = 0; k < left.length; k++){
+          var kc = spotCoord(left[k]);
+          if(!cur || !kc) continue;
+          var d2 = haversineKm(cur, kc);
+          if(d2 < bd){ bd = d2; bi = k; }
+        }
+        ordered.push(left.splice(bi, 1)[0]);
+      }
+    }
+    var stops = ordered;
     /* 站数预算 = 天数 × 节奏；分配是 D1 到（1 站）、最后一天返程（1 站），
        中间的天**均分**剩下的——紧凑档不会出现"前两天塞满、最后两天没地方去"。 */
     var per = (LONG_PACE[LONG.pace] || LONG_PACE["适中"]).per;
     var budget = Math.max(2, Math.round(h.days * per));
     stops = stops.slice(0, Math.min(budget, stops.length));
+    /* 全程直线里程：让人一眼知道"这一趟要开多远"，也方便判断是不是在兜圈 */
+    var totalKm = 0;
+    for(var q = 1; q < stops.length; q++){
+      var a1 = spotCoord(stops[q - 1]), a2 = spotCoord(stops[q]);
+      if(a1 && a2) totalKm += haversineKm(a1, a2);
+    }
     var days = [];
     /* 首尾各留几站：到达日要开 3–6 小时车，返程日要赶回上海，这两天的站数不该
        和中间的赶路日一样多。紧凑档才允许首尾各 2 站。
@@ -5534,6 +5560,7 @@ function buildLong(idx){
     });
     var missNight = daySleep.filter(function(x){ return !x; }).length;
     return { c: c, days: days, daySleep: daySleep, missNight: missNight,
+             totalKm: Math.round(totalKm),
              maxH: Math.max.apply(null, stops.map(spotH)),
              sleeps: c.sleeps.slice(0, 3) };
   }).filter(function(p){ return p.days.length && p.days[0].length; });
@@ -5594,7 +5621,8 @@ function longPlanHTML(p, idx){
       '<h4>' + (idx + 1) + '. ' + esc(p.c.city) + ' · ' + nStops + ' 站</h4></div>' +
     '<div class="plan-why">' + esc(md(h.s)) + '–' + esc(md(h.e)) + ' · ' + h.days +
       ' 天 · 最远单程 ' + esc(hm(p.maxH)) + ' · 片区里 ' + p.c.rich + ' 个点、' +
-      p.c.sleeps.length + ' 个能睡</div>' +
+      p.c.sleeps.length + ' 个能睡' +
+      (p.totalKm ? ' · 站间直线合计 ' + p.totalKm + 'km' : '') + '</div>' +
     /* 远线跑 500 公里，先看到图再决定去不去才有意义。周末推荐早就有这条图带，
        长假卡第一版没有——两边观感差一整代（2026-12-09 补齐）。 */
     planThumbsHTML({ stops: flat.map(function(x){ return { s: x }; }) }) +
@@ -5848,4 +5876,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T2118 -->
+<!-- rebuild-trigger 20261209T2212 -->
