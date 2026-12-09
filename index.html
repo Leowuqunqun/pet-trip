@@ -420,7 +420,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 
 /* ══════════ 详情面板 ══════════ */
 .detail{
-  position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;
+  /* z-index 必须高于 .plan-panel / #long-panel（1400）：在长假线路弹层里点「详情」，
+     1200 会被弹层整个盖住，用户以为点坏了（2026-12-09 主人实测）。
+     也别抬太高：install-bar 9000、toast 9999 还在上面。 */
+  position:fixed;inset:0;z-index:1450;display:flex;align-items:flex-end;
   background:rgba(22,26,24,.34);backdrop-filter:blur(2px);
   opacity:0;pointer-events:none;transition:opacity .22s var(--ease);
 }
@@ -2505,8 +2508,10 @@ function openDetail(id){
 
   var html = "";
   if(STATE.detailFromPlan){
+    /* 从长假线路点进来的，返回按钮写「本周推荐」就是谎话——长假根本不在推荐视里 */
+    var _backTo = (STATE.view === "long") ? "返回长假" : "返回本周推荐";
     html += '<button class="d-back" id="d-back">'
-         +  '<span aria-hidden="true">‹</span> 返回本周推荐</button>';
+         +  '<span aria-hidden="true">‹</span> ' + _backTo + '</button>';
   }
 
   /* 一句话结论（2026-12-08）：打开详情第一眼就该知道"能不能带狗、能不能过夜、多远"，
@@ -2946,10 +2951,13 @@ function bind(){
   /* 画廊点图 → 大图 */
   el("d-body").addEventListener("click", function(e){
     if(e.target.closest && e.target.closest("#d-back")){
+      var cameFromLong = (STATE.view === "long");
       STATE.detailFromPlan = false;
       el("detail").classList.remove("open");
       history.replaceState(null, "", location.pathname + location.search);
-      openPlan();
+      /* 长假是一条独立的视图，返回就是把详情关掉回到那条线路，
+         **不能**去开「本周推荐」的弹层（2026-12-09 主人实测：点了会跳走） */
+      if(cameFromLong) renderLong(); else openPlan();
       return;
     }
     var tb = e.target.closest("[data-trip]");
@@ -5840,4 +5848,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261209T2024 -->
+<!-- rebuild-trigger 20261209T2118 -->
