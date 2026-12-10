@@ -5070,8 +5070,19 @@ function planAgeText(){
   return Math.round(s/3600)+" 小时前";
 }
 
+/* 周末进行中（2026-12-10）
+   站点的"周末"是周五 18:00 出发算出来的。到了周六/周日，thisWeekend(0) 其实已经
+   指向**下一个**周五，可标签还写着"这周末"——12/13 打开看到"这周末 12/18–20"，
+   字和日期对不上。这里把标签跟着日期走，并在顶上说明一句"这周末已经在过了"，
+   免得人以为自己看错了。 */
+function weekendUnderway(){
+  var d = new Date().getDay();
+  return d === 6 || d === 0;    /* 周六 / 周日 */
+}
 function weekBarHTML(){
-  var names = ["这周末", "下周末", "再下周末"];
+  var names = weekendUnderway()
+    ? ["下周末", "再下周末", "再往后一个周末"]
+    : ["这周末", "下周末", "再下周末"];
   var out = '<div class="plan-weeks">';
   for(var i=0;i<3;i++){
     var w = thisWeekend(i);
@@ -5134,7 +5145,15 @@ function planBodyHTML(){
   var wFail = (sat.length===0 && PLAN.weekOffset===0);
   var wMiss = PLAN.plans.length - sat.length;
   /* 离线时别拿 HTTP 失败当解释：山里没信号是常态，人要知道"该怎么办"（2026-11-25）。 */
-  var head = (wFail ? '<div class="plan-warn" style="margin-bottom:12px">'+
+  var underwayTip = "";
+  if(weekendUnderway() && PLAN.weekOffset === 0){
+    var _n = new Date();
+    var _wd = ["周日","周一","周二","周三","周四","周五","周六"][_n.getDay()];
+    underwayTip = '<div class="plan-warn" style="margin-bottom:12px">' +
+      '今天是' + _wd + '，<b>这周末已经在过</b>：下面这些是<b>下一个</b>周末的路线。' +
+      '想今明两天就走，把车程压到 2 小时内、当天来回更现实（周日 16:00 前到家）。</div>';
+  }
+  var head = underwayTip + (wFail ? '<div class="plan-warn" style="margin-bottom:12px">'+
       ((DATA_FROM_CACHE || navigator.onLine === false)
         ? '现在是<b>离线的</b>，天气要连上网才取得到 —— 这周的天气闸门没开，' +
           '下面几条是照常按证据强度排的，出发前请自己确认天气。'
@@ -6088,4 +6107,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1115 -->
+<!-- rebuild-trigger 20261210T1207 -->
