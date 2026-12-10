@@ -3767,8 +3767,20 @@ function bindTrip(){
       }
       return;
     }
+    /* 每行右侧那三个 ↑ ↓ ✕ 挨得很近，✕ 是唯一不可逆的那个（2026-12-10）。
+       清空有撤销、删整份有 confirm，唯独"拿掉一个点"什么都没有——补 6 秒撤销。 */
     var b = e.target.closest("[data-rm]"); if(!b) return;
-    toggleTrip(b.getAttribute("data-rm"));
+    var _id = b.getAttribute("data-rm");
+    var _at = STATE.trip.indexOf(_id);
+    toggleTrip(_id);
+    if(_at >= 0 && STATE.trip.indexOf(_id) < 0){
+      var _sp = findSpot(_id), _nm = _sp ? _sp.name : "这个点";
+      toast("已从行程里拿掉「" + _nm + "」", { label: "撤销", stay: 6000, onTap: function(){
+        STATE.trip.splice(Math.min(_at, STATE.trip.length), 0, _id);
+        saveTrip(); renderTrip(); renderTripPanel();
+        el("trip-panel").classList.add("open");
+      }});
+    }
   });
   /* 清空是破坏性动作（2026-12-09）：原来点一下就没了，没有任何回退。
      现在给 6 秒「撤销」——比弹确认框轻，也不打断手上在看的东西。 */
@@ -6328,4 +6340,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T2144 -->
+<!-- rebuild-trigger 20261210T2239 -->
