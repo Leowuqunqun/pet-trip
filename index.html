@@ -675,6 +675,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .trip-anchor .ta-k{font-size:12px;font-weight:700;color:var(--terra);letter-spacing:.03em;
   font-variant-numeric:tabular-nums}
 .trip-anchor .ta-v{font-size:12px;color:var(--ink-3)}
+.trip-window{font-size:12px;color:var(--ink-3);line-height:1.6;padding:0 0 10px;margin-top:-2px}
 .trip-anchor::after{content:"";flex:1;height:1px;background:var(--line);margin-left:4px}
 
 /* 一站：编号落在时间轴上，右边是它自己的信息，操作贴右侧 */
@@ -3547,9 +3548,28 @@ function renderTripPanel(){
      报一个假的总时长不如不报。 */
   var maxH = 0;
   var _cur = activeTrip() || {};
+  /* 行程面板原来只有"单程 3h55"——那是**距离**，不是**钟点**。人周五 18:00 才下班，
+     真正要算的是"几点到第一站""周日几点必须往回开"。这里按面板自己的窗口算一遍
+     （2026-12-10）。长假行程的窗口不是周五→周日，不套这个算法，宁可不说。 */
+  var _win = '';
+  (function(){
+    if(_cur.anchor) return;
+    var _ids = STATE.trip.filter(function(id){ return !!findSpot(id); });
+    if(_ids.length < 1) return;
+    var _a = findSpot(_ids[0]), _b = findSpot(_ids[_ids.length - 1]);
+    var d1 = driveInfo(_a), d2 = driveInfo(_b);
+    function hhmm(m){ m = Math.round(((m % 1440) + 1440) % 1440);   /* 先取整再格式化：
+      否则 "0"+(21.996) 的字符串截尾会得到 18:96 这种非法钟点（2026-12-10 第一次就错了） */
+      return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2); }
+    function short(nm){ return nm.length > 12 ? nm.slice(0, 12) + "…" : nm; }
+    var bits = [];
+    if(d1 && d1.hours_oneway) bits.push('18:00 走，最早 ' + hhmm((18 + d1.hours_oneway) * 60) + ' 到' + short(_a.name));
+    if(d2 && d2.hours_oneway) bits.push('周日 16:00 前到家，最晚 ' + hhmm((16 - d2.hours_oneway) * 60) + ' 从' + short(_b.name) + '走');
+    if(bits.length) _win = '<div class="trip-window">' + esc(bits.join(' · ')) + '</div>';
+  })();
   box.innerHTML = '<div class="trip-anchor"><span class="ta-k">' +
       esc(_cur.anchor || "周五 18:00") + '</span><span class="ta-v">' +
-      esc(_cur.anchorSub || "上海 · 出发") + '</span></div>' +
+      esc(_cur.anchorSub || "上海 · 出发") + '</span></div>' + _win +
     STATE.trip.map(function(id, i){
     var sp = findSpot(id); if(!sp) return "";
     var d = driveInfo(sp) || {}, f = (sp.overnight || {}).facilities || {};
@@ -6308,4 +6328,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T2059 -->
+<!-- rebuild-trigger 20261210T2144 -->
