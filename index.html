@@ -831,8 +831,12 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .sd-loc{color:var(--brand);text-decoration:underline;text-decoration-color:var(--line-2);
   text-underline-offset:3px;cursor:pointer}
 .sd-loc:active{color:var(--terra)}
+/* 路线站点的编号钉（2026-12-10 改）
+   原来跟"同点位聚了 N 个点"的聚合气泡一样是深蓝圆——在地图上，编号 4 和聚集 2
+   挨在一起时，人分不清哪个是"第 4 站"、哪个是"这里有 2 个点"。
+   改成烧陶色方角：颜色 + 形状两个维度都不一样，一眼可辨。聚合仍是深蓝圆。 */
 .loc-pin{display:flex;align-items:center;justify-content:center;width:24px;height:24px;
-  border-radius:50%;background:var(--brand);color:#fff;font-size:11.5px;font-weight:700;
+  border-radius:7px;background:var(--terra);color:#fff;font-size:11.5px;font-weight:700;
   border:2px solid #fff;box-shadow:0 2px 6px rgba(20,26,22,.35);font-variant-numeric:tabular-nums}
 .ps-loc{padding:3px 9px;border-radius:999px;border:1px solid var(--line-2);background:var(--paper-2);
   color:var(--ink-2);font-size:var(--t-xs);font-weight:600;cursor:pointer;
@@ -6221,4 +6225,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1548 -->
+<!-- rebuild-trigger 20261210T1652 -->
