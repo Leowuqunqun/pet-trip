@@ -4951,6 +4951,57 @@ function saveIcs(idx){
   toast("已生成日历文件，日历 App 打开就能加进去");
 }
 
+/* 长假也导出日历（2026-12-10）
+   周末路线早就有 .ics，长假路线没有——可元旦/春节这种要提前订房，恰恰最该进日历。
+   口径：整段假期一条日程，出发日 08:00 开始、最后一天 18:00 结束，
+   DESCRIPTION 里按天写清"今天走到哪、睡哪"，日历打开就知道这趟怎么走。 */
+function icsForLong(idx){
+  var pl = (LONG.plans || [])[idx];
+  var h = LONG.holiday;
+  if(!pl || !h) return null;
+  var ymd = function(iso){ return iso.replace(/-/g, ""); };
+  var desc = [];
+  (pl.days || []).forEach(function(group, di){
+    if(!group || !group.length) return;
+    var sl = pl.daySleep ? pl.daySleep[di] : null;
+    desc.push("D" + (di + 1) + "：" + group.map(function(x){ return x.name; }).join(" → ") +
+      (sl ? "（宿 " + sl.s.name + "）" : ""));
+  });
+  var first = (pl.days[0] || [])[0] || (pl.days[0] || [])[0];
+  var lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//dogcamp//CN", "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    "UID:" + ymd(h.s) + "-long" + idx + "@dogcamp",
+    "DTSTART:" + ymd(h.s) + "T080000",
+    "DTEND:" + ymd(h.e) + "T180000",
+    "SUMMARY:" + icsEsc("带狗去哪儿 · " + h.name + " " + pl.c.city + " " + (function(){
+      var n = 0; (pl.days || []).forEach(function(g){ n += g.length; }); return n; })() + " 站"),
+    "LOCATION:" + icsEsc((pl.daySleep && pl.daySleep[0] && pl.daySleep[0].s && pl.daySleep[0].s.name) || ""),
+    "DESCRIPTION:" + icsEsc(desc.join("\n")),
+    "URL:https://leowuqunqun.github.io/pet-trip/",
+    "END:VEVENT", "END:VCALENDAR"
+  ];
+  return {
+    text: lines.map(icsFold).join("\r\n") + "\r\n",
+    filename: "带狗去哪儿-" + h.name + "-" + h.s.slice(5).replace("-","") + ".ics"
+  };
+}
+function saveLongIcs(idx){
+  var r = icsForLong(idx);
+  if(!r){ toast("这条路线还没准备好"); return; }
+  var a = document.createElement("a");
+  a.setAttribute("download", r.filename);
+  a.setAttribute("data-ics", "1");
+  a.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(r.text);
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  Array.prototype.slice.call(document.querySelectorAll("a[data-ics]")).forEach(function(old){
+    if(old !== a) old.parentNode && old.parentNode.removeChild(old);
+  });
+  toast("已生成日历文件，日历 App 打开就能加进去");
+}
+
 function planCardHTML(p, idx, quiet){
   var head = '<div class="plan-head"><span class="plan-tag '+
     (p.kind==="两晚三天"?"pt-2d":"pt-1d")+'">'+esc(p.kind)+'</span>'+
@@ -5770,7 +5821,9 @@ function longPlanHTML(p, idx){
     })();
     /* 睡点就是当天最后一站时，"直线 0km"是废话（第一版真写了，截图一看很蠢）。
        同一个地点就只写名字，不同地点才标直线距离。 */
-    if(sl) mark += ' · 宿 ' + sl.s.name + (sl.km >= 1.5 ? '（直线 ' + sl.km.toFixed(0) + 'km）' : '');
+    /* 「（直线 19km）」原来没头没尾——是从哪儿到哪儿的 19km？说的是"今天走完最后一站，
+       还要再开 19 公里才到睡的地方"，那就把这句话直接写出来（2026-12-10）。 */
+    if(sl) mark += ' · 宿 ' + sl.s.name + (sl.km >= 1.5 ? '（走完再开直线 ' + sl.km.toFixed(0) + 'km）' : '');
     /* 跨天也要接得上：当天第一站的"上一站"是昨天最后一站 */
     var prevDayLast = di > 0 && p.days[di - 1].length
       ? p.days[di - 1][p.days[di - 1].length - 1] : null;
@@ -5825,6 +5878,7 @@ function longPlanHTML(p, idx){
     })() +
     '<div class="plan-acts">' +
       '<button class="plan-loc" data-longmap="' + idx + '">地图上看这条线</button>' +
+      '<button class="plan-loc" data-longics="' + idx + '">加到日历</button>' +
     '</div></div>';
 }
 
@@ -5898,6 +5952,12 @@ document.addEventListener("click", function(e){
   }
   var hb = e.target.closest && e.target.closest("[data-long-holiday]");
   if(hb){ e.preventDefault(); LONG.idx = parseInt(hb.getAttribute("data-long-holiday"), 10) || 0; renderLong(); return; }
+  var lc = e.target.closest && e.target.closest("[data-longics]");
+  if(lc){
+    e.preventDefault();
+    saveLongIcs(parseInt(lc.getAttribute("data-longics"), 10) || 0);
+    return;
+  }
   var lm = e.target.closest && e.target.closest("[data-longmap]");
   if(lm){
     e.preventDefault();
@@ -6132,4 +6192,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1358 -->
+<!-- rebuild-trigger 20261210T1454 -->
