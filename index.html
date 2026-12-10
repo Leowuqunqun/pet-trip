@@ -4791,6 +4791,23 @@ function pickThumb(s){
 /* 推荐卡加一排站点的实拍图（2026-11-23）：以前三条路线全是文字，
    "无锡窑湖小镇"和"苏州金鸡湖"在字面上没区别，看一眼就得往下读。
    有图的站最多取 3 张，一张都没有就整排不出现，不占位。 */
+/* 离线时卡片上的图（2026-12-10）：lazy 图只有滚到眼前才下载，人往往是"在家刷一眼
+   就出发"，到山里那些图根本没进缓存。这里把当前推荐/长假的头几张图主动塞给 SW，
+   代价是每条几百 KB，换的是山里打开卡片还有图可看。 */
+function warmPlanPhotos(list){
+  if(!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+  var urls = [], seen = {};
+  (list || []).slice(0, 3).forEach(function(p){
+    var stops = (p.stops || (p.days || []).reduce(function(a, g){ return a.concat(g); }, [])) || [];
+    for(var i = 0; i < stops.length && urls.length < 12; i++){
+      var sp = stops[i].s || stops[i];
+      var u = pickThumb(sp);
+      if(u && !seen[u]){ seen[u] = 1; urls.push(u); }
+    }
+  });
+  if(urls.length) navigator.serviceWorker.controller.postMessage({type: "warm", urls: urls});
+}
+
 function planThumbsHTML(p){
   var items = [], seen = {};
   for(var i=0;i<p.stops.length && items.length<3;i++){
@@ -5222,6 +5239,7 @@ function renderPlan(){
     if(_u.dogless) line += " · 另有 " + _u.dogless + " 个只差犬政策没核实";
   }
   if(el("plan-sub")) el("plan-sub").textContent = line;
+  if(PLAN.plans && PLAN.plans.length) warmPlanPhotos(PLAN.plans);
   if(el("home-sub")){
     el("home-sub").textContent = line;
     /* 「另有 24 个只差犬政策」说了一个数，却没给入口（2026-12-08 补）。
@@ -5783,6 +5801,8 @@ function renderLong(){
     ? LONG.plans.map(longPlanHTML).join("")
     : '<div class="plan-loading">按这个口径暂时凑不出片区 —— 远线不将就，等数据补齐再来。</div>';
   var html = head + paces + sceneLine + sub + why + body;
+  /* 长假卡片同理：图上带也要能离线看到 */
+  if(LONG.plans && LONG.plans.length) warmPlanPhotos(LONG.plans);
   Array.prototype.forEach.call(boxes, function(b){ b.innerHTML = html; });
   var subEl = el("long-sub");
   if(subEl) subEl.textContent = h.name + " · " + md(h.s) + "–" + md(h.e) + " · " + h.days + " 天";
@@ -6034,4 +6054,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0949 -->
+<!-- rebuild-trigger 20261210T1036 -->
