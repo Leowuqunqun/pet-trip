@@ -2516,6 +2516,33 @@ function locateLongRoute(i){
   }, 140);
 }
 
+/* 同一坐标的点（2026-12-10）
+   数据里有 7 组"两个真地点共用同一个图钉"（16 个点）——至少有一个是错的，
+   但离线没法反查正确坐标（POI 检索要额度）。在给出正确位置之前，先说实话：
+   详情里写一句"图上和 X 是同一个图钉，位置可能有偏差"，别让人照着导航。
+   索引只在第一次用到时建，1977 个点一遍过，代价可以忽略。 */
+var COORD_TWINS = null;
+function coordTwins(){
+  if(COORD_TWINS) return COORD_TWINS;
+  COORD_TWINS = {};
+  (DATA && DATA.spots ? DATA.spots : []).forEach(function(sp){
+    var g = spotCoord(sp);
+    if(!g) return;
+    var k = g[0].toFixed(4) + "," + g[1].toFixed(4);
+    (COORD_TWINS[k] = COORD_TWINS[k] || []).push(sp);
+  });
+  return COORD_TWINS;
+}
+function coordTwinOf(sp){
+  var g = spotCoord(sp);
+  if(!g) return null;
+  var list = coordTwins()[g[0].toFixed(4) + "," + g[1].toFixed(4)] || [];
+  for(var i = 0; i < list.length; i++){
+    if(list[i].id !== sp.id) return list[i];
+  }
+  return null;
+}
+
 function openDetail(id){
   var s = findSpot(id); if(!s) return;
   STATE.active = id;
@@ -2716,6 +2743,13 @@ function openDetail(id){
   if(s.geo_suspect){
     html += '<div class="sec"><div class="kv"><div class="k">坐标</div>' +
             '<div class="v" style="color:#b0742a">位置待核（可能不准，别按它导航）</div></div></div>';
+  } else {
+    var _tw = coordTwinOf(s);
+    if(_tw){
+      html += '<div class="sec"><div class="kv"><div class="k">坐标</div>' +
+              '<div class="v" style="color:#b0742a">图上和「' + esc(_tw.name) +
+              '」是同一个图钉，两个地方不可能在同一处，位置可能有偏差 · 出发前自己对一下地址</div></div></div>';
+    }
   }
 
   /* 来源按需加载（2026-11-24 夜）：主包不带 sources，点开详情才拉 spots-detail.json
@@ -6054,4 +6088,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1036 -->
+<!-- rebuild-trigger 20261210T1115 -->
