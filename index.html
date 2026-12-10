@@ -88,6 +88,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   padding:4px 10px;border-radius:999px;background:var(--brand-soft);
   color:var(--brand-2);font-weight:600;border:1px solid var(--line-2);
 }
+.offline-pill{flex:none;font-size:11px;line-height:1;padding:5px 8px;border-radius:999px;
+  background:#8a3b2e;color:#fff;letter-spacing:.5px}
+.offline-pill[hidden]{display:none}
 
 /* ══════════ 筛选条 ══════════ */
 .filters{
@@ -1065,6 +1068,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
         <button class="brand-sub origin-btn" id="origin-line" aria-haspopup="dialog">从上海出发 · 加载中</button>
       </div>
       <div class="count-pill" id="count">—</div>
+      <!-- 离线小标（2026-12-10）：山里断网时页面看起来和在线一模一样，
+           数据其实是上次存的。用 navigator.onLine 判断，不依赖响应头——
+           实测离线重载时 Chrome 直接拿 HTTP 磁盘缓存，SW 的 X-PP-Offline 根本没触发。 -->
+      <div class="offline-pill" id="offline-pill" hidden title="没网时显示的是上次存下来的点位">离线</div>
       <div class="viewtabs" id="viewtabs" role="tablist">
         <button data-view="plan" class="on" role="tab">推荐</button>
         <button data-view="map" role="tab">地图</button>
@@ -5858,6 +5865,27 @@ function bindPlan(){
 }
 
 
+/* 离线标记（2026-12-10）：没网时页面看起来和在线一模一样，数据其实是上次存的。
+   两条信号并用：SW 给的 X-PP-Offline 头（网络真的失败过），或 navigator.onLine === false。
+   后者实测必要——Chrome 离线时会直接吃 HTTP 磁盘缓存，SW 的失败分支根本不触发。 */
+function markStale(){
+  var n = document.getElementById("stale-note");
+  if(n) n.hidden = false;
+  var pill = document.getElementById("offline-pill");
+  if(pill) pill.hidden = false;
+}
+function watchOffline(){
+  function sync(){
+    var pill = document.getElementById("offline-pill");
+    if(!navigator.onLine){ markStale(); return; }
+    /* 回到在线：小标收掉；数据是不是旧的交给下一次加载判断，不在这里假称"已更新" */
+    if(pill) pill.hidden = true;
+  }
+  window.addEventListener("offline", sync);
+  window.addEventListener("online", sync);
+  sync();
+}
+
 /* ───────── 启动 ───────── */
 fetch("spots.json", {cache:"no-cache"})
   /* SW 在网络失败、改用缓存顶上时会加这个头（见 sw.js）。有这个头就说明
@@ -5866,8 +5894,7 @@ fetch("spots.json", {cache:"no-cache"})
     try{
       if(r.headers.get("X-PP-Offline") === "1"){
         DATA_FROM_CACHE = true;
-        var n = document.getElementById("stale-note");
-        if(n) n.hidden = false;
+        markStale();
       }
     }catch(e){}
     return r.json();
@@ -5924,6 +5951,7 @@ fetch("spots.json", {cache:"no-cache"})
        而"添加到主屏幕"是唯一能让它真离线可用的开关——可页面以前从来没提过。
        只在浏览器确实能装（Chrome/Edge 给了 beforeinstallprompt）或 iOS Safari
        （得手把手教路径）时才出现，关掉一次就永远不再提。 */
+    watchOffline();
     scheduleInstallHint();
     /* 先要当前位置（静默，失败就停在默认基准，不打断） */
     setTimeout(autoLocate, 400);
@@ -6006,4 +6034,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0828 -->
+<!-- rebuild-trigger 20261210T0949 -->
