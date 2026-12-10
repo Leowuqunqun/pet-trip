@@ -5857,6 +5857,40 @@ function longStopHTML(s, prev){
     '<span class="ps-go">详情 ›</span></div></li>';
 }
 
+/* 长假天气（2026-12-10）
+   长假路线以前**完全没有天气**，只有一句"出发前 3 天再看"。距离进入 16 天预报窗口后，
+   那句话就成了假话。这里按片区首站坐标取一次预报，把假期那几天摊开写：
+   「1/1 12°/3° 雨10% · 1/2 …」——只陈述预报值，不判断去不去（放假期间人多，天气不是唯一变量）。 */
+function longWxFill(){
+  var h = LONG.holiday; if(!h) return;
+  var left = daysTo(h);
+  if(left > 16 || left < 0) return;
+  var dates = [];
+  (function(){
+    var d = new Date(h.s + "T00:00:00"), end = new Date(h.e + "T00:00:00"), n = 0;
+    while(d <= end && n < 12){
+      dates.push(d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2));
+      d.setDate(d.getDate() + 1); n++;
+    }
+  })();
+  (LONG.plans || []).forEach(function(p, idx){
+    var slot = document.querySelector('[data-longwx="' + idx + '"]');
+    if(!slot) return;
+    var first = (p.days && p.days[0] && p.days[0][0]) || null;
+    var g = first ? spotCoord(first) : null;
+    if(!g) return;
+    fetchWeek(g).then(function(w){
+      var parts = dates.map(function(iso){
+        var d = dayOf(w, iso); if(!d) return null;
+        return md(iso) + ' ' + Math.round(d.tmax) + '°/' + Math.round(d.tmin) + '° 雨' + Math.round(d.pop) + '%';
+      }).filter(Boolean);
+      if(!parts.length) return;
+      slot.innerHTML = esc(parts.join(' · ')) +
+        ' <span style="color:var(--ink-3)">（Open-Meteo 预报值，出发前再看一眼）</span>';
+    }, function(){ /* 取不到就留着"正在取"那句，不编数字 */ });
+  });
+}
+
 function longPlanHTML(p, idx){
   var h = LONG.holiday;
   var daysTxt = ['D1 到达'].concat(p.days.slice(1, h.days - 1).map(function(_, i){ return 'D' + (i + 2); }))
@@ -5914,9 +5948,13 @@ function longPlanHTML(p, idx){
     g.forEach(function(x){ flat.push(x); });
   });
   var left = daysTo(h);
+  /* left<=16 时预报其实**是**有的（Open-Meteo 给 16 天）。原来那句
+     「天气要等预报（最多给 16 天）」在距出发 3 天时是一句假话（2026-12-10）。
+     现在：16 天外照实说还没出来；16 天内先写"正在取"，再由 longWxFill 填真实数字。 */
   var wx = left > 16
     ? '离出发还有 ' + left + ' 天，天气预报还没出来 —— 出发前 3 天再看一眼当时的情况。'
-    : '天气要等预报（Open-Meteo 最多给 16 天），出发前 3 天再看。';
+    : (left >= 0 ? '预报已经能看到了，正在按片区的点取这几天——没取到就以首屏「推荐」卡上的天气为准。'
+                 : '这个假期已经过去了。');
   return '<div class="plan-card">' +
     '<div class="plan-head"><span class="plan-tag pt-2d">' + esc(h.name) + '</span>' +
       '<h4>' + (idx + 1) + '. ' + esc(p.c.city) + ' · ' + nStops + ' 站</h4></div>' +
@@ -5931,7 +5969,7 @@ function longPlanHTML(p, idx){
     '<div class="plan-line"><b>睡哪</b>' + sleep +
       (p.missNight ? '；<b>另有 ' + p.missNight + ' 晚</b>这片区附近没有核实过的住处，' +
         '得自己订民宿或县城酒店' : '') + '</div>' +
-    '<div class="plan-line"><b>天气</b>' + esc(wx) + '</div>' +
+    '<div class="plan-line"><b>天气</b><span data-longwx="' + idx + '">' + esc(wx) + '</span></div>' +
     /* 返程提醒（2026-12-10）：长假最后一天要开回上海，可"几点必须出发"从来没人说过。
        口径 = 最后一站→上海的单程车程（建库时按真实路网算的 hours_oneway），
        想 18:00 前到家就倒推最晚出发时刻。查不到车程的点不写，不估算。 */
@@ -6005,6 +6043,9 @@ function renderLong(){
   /* 长假卡片同理：图上带也要能离线看到 */
   if(LONG.plans && LONG.plans.length) warmPlanPhotos(LONG.plans);
   Array.prototype.forEach.call(boxes, function(b){ b.innerHTML = html; });
+  /* 必须在 innerHTML 落下去**之后**才找得到槽位（2026-12-10 第一次就栽在这里：
+     先调 fill 再写 DOM，querySelector 全返回 null，页面一直停在"正在取"） */
+  longWxFill();
   var subEl = el("long-sub");
   if(subEl) subEl.textContent = h.name + " · " + md(h.s) + "–" + md(h.e) + " · " + h.days + " 天";
 }
@@ -6267,4 +6308,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T2048 -->
+<!-- rebuild-trigger 20261210T2059 -->
