@@ -5903,7 +5903,20 @@ fetch("spots.json", {cache:"no-cache"})
     if("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
       /* 直接注册，不要挂 window.onload —— 这段代码本身就在 load 之后才跑到
          （前面的 spots.json 要等网络回来），挂上去永远不会触发（2026-11-23 实测）。 */
-      navigator.serviceWorker.register("sw.js").catch(function(e){
+      navigator.serviceWorker.register("sw.js").then(function(reg){
+        /* 首访预热（2026-12-10）：页面的数据请求早于 SW 接管，不会被缓存。
+           这里让 SW 自己再取一次数据写进缓存，确保"家里打开一次 → 山里没信号"能用。
+           已经有缓存时 SW 会直接跳过，不重复下载。 */
+        function warm(){
+          var sw = navigator.serviceWorker.controller || reg.active;
+          if(!sw){ return; }
+          sw.postMessage({type: "warm", urls: ["spots.json", "spots-detail.json"]});
+        }
+        if(navigator.serviceWorker.controller) warm();
+        else navigator.serviceWorker.addEventListener("controllerchange", warm, {once: true});
+        /* 拿到控制权再补一次：controllerchange 在部分浏览器上不触发 */
+        setTimeout(warm, 8000);
+      }).catch(function(e){
         if(window.console) console.info("离线缓存未启用：" + e.message);
       });
     }
@@ -5993,4 +6006,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T0722 -->
+<!-- rebuild-trigger 20261210T0828 -->

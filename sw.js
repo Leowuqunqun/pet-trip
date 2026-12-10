@@ -96,6 +96,31 @@ async function cacheFirst(req) {
   return res;
 }
 
+/* 首访预热数据（2026-12-10）
+   现象：第一次打开这个站时，spots.json 的请求**发生在 SW 接管页面之前**，
+   于是它不会被带进缓存——实测首访后 cache 里只有 shell + 1 张图，没有数据。
+   后果正是这个 App 最要紧的场景：家里打开一次、开两小时到营地、那里没信号，
+   重开页面拿不到数据，整页空。
+   做法：页面拿到数据以后给 SW 发一条 warm 消息，由 SW 把数据再取一次写进缓存；
+   已经有缓存就跳过，不发请求。 */
+self.addEventListener("message", function (e) {
+  const d = e.data || {};
+  if (d.type !== "warm" || !Array.isArray(d.urls)) return;
+  const reg = self.registration;
+  e.waitUntil((async function () {
+    const c = await caches.open(VERSION);
+    for (const u of d.urls) {
+      try {
+        const req = new Request(u, { credentials: "same-origin" });
+        if (await c.match(req, { ignoreSearch: true })) continue;
+        const res = await fetch(req);
+        if (res && res.ok) await c.put(req, res.clone());
+      } catch (err) { /* 预热失败不影响页面 */ }
+    }
+    if (reg && reg.active) trimImages();
+  })());
+});
+
 self.addEventListener("fetch", function (e) {
   const req = e.request;
   if (req.method !== "GET") return;
