@@ -5171,16 +5171,32 @@ function planBodyHTML(){
       '</div>' : '') +
       ((wMiss>0 && !wFail) ? '<div class="plan-warn" style="margin-bottom:12px">'+
       '有 '+wMiss+' 条路线没取到天气，这几条没能过闸门检查，不代表当天天气好。</div>' : '') +
-      (allBad ? '<div class="plan-warn" style="margin-bottom:12px">'+
-      '周六几个片区降水都在 '+Math.min.apply(null, PLAN.plans.filter(function(p){return p.wSat;})
-        .map(function(p){ return Math.round(p.wSat.pop); }))+'% 以上，这周不建议出发。'+
-      /* 光说"别去"是句丧气话——总得给个下一步：顺手能翻到下周末（2026-11-24） */
-      '<br><button class="chip" data-week-next="1" style="margin-top:8px">看下周末的天气 ›</button></div>' : '') +
-      ((PLAN.gated && PLAN.gated.length) ? '<div class="plan-gated">这周撤下来 ' + PLAN.gated.length + ' 个片区（天气没过闸）：' +
-        PLAN.gated.slice(0, 4).map(function(g){ return esc(g.name) + '（' + esc(g.gate) + '）'; }).join('、') +
-        (PLAN.gated.length > 4 ? ' 等' : '') + '</div>' : '') +
-      (PLAN.gateAll ? '<div class="plan-warn" style="margin-bottom:12px">这周末候选片区的天气都过了阈值（降水过半或恶劣天气）——' +
-        '下面几条是硬留下的，<b>真要去请自己再看一眼预报</b>。</div>' : '') +
+      /* 天气判决合并成一块（2026-12-10）
+         手机首屏原来是三块红字叠着：降水 80% 的判决、撤下 12 个片区的清单、
+         「都过了阈值」的解释——整整一屏都在说"别去"，而且"都过了阈值"这句
+         读起来像"都通过了"，跟上一句自相矛盾。现在合成一句判决 + 一个动作 +
+         折叠起来的清单（要看细节再展开）。 */
+      (function(){
+        var bits = [];
+        if(allBad) bits.push('周六几个片区降水都在 ' + Math.min.apply(null,
+          PLAN.plans.filter(function(p){ return p.wSat; }).map(function(p){ return Math.round(p.wSat.pop); })) + '% 以上');
+        if(PLAN.gateAll) bits.push('候选片区的天气全部超过阈值（降水过半或恶劣天气）');
+        if(!bits.length) return '';
+        var gated = (PLAN.gated && PLAN.gated.length) ? PLAN.gated : [];
+        var html = '<div class="plan-warn" style="margin-bottom:12px">' +
+          '这周末不建议出发：' + bits.join('；') + '。' +
+          '<br>下面几条是硬留下来的，<b>真要去请自己再看一眼预报</b>。' +
+          '<div style="margin-top:8px"><button class="chip" data-week-next="1">看下周末的天气 ›</button></div>';
+        if(gated.length){
+          html += '<details class="plan-gated" style="margin-top:8px">' +
+            '<summary style="cursor:pointer;font-size:12px;color:var(--ink-3)">' +
+            '这周撤下来 ' + gated.length + ' 个片区（天气没过闸）· 展开看清单</summary>' +
+            '<div style="margin-top:6px">' +
+            gated.map(function(g){ return esc(g.name) + '（' + esc(g.gate) + '）'; }).join('、') +
+            '</div></details>';
+        }
+        return html + '</div>';
+      })() +
       ((!sat.length && PLAN.weekOffset>0)
         ? '<div class="plan-warn" style="margin-bottom:12px">'+
           '这个周末超出了天气预报的范围（Open-Meteo 最多给 16 天），<b>还没出预报</b>。'+
@@ -6116,4 +6132,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1302 -->
+<!-- rebuild-trigger 20261210T1358 -->
