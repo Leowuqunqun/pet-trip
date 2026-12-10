@@ -5253,9 +5253,23 @@ function planBodyHTML(){
   if(weekendUnderway() && PLAN.weekOffset === 0){
     var _n = new Date();
     var _wd = ["周日","周一","周二","周三","周四","周五","周六"][_n.getDay()];
-    underwayTip = '<div class="plan-warn" style="margin-bottom:12px">' +
-      '今天是' + _wd + '，<b>这周末已经在过</b>：下面这些是<b>下一个</b>周末的路线。' +
-      '想今明两天就走，把车程压到 2 小时内、当天来回更现实（周日 16:00 前到家）。</div>';
+    /* 周日 16:00 之后窗口就收了（我们自己的口径就是"周日 16:00 前到家"）。
+       这时还说"想今明两天就走"是过期话——昨天还来得及，现在只剩"下次再说"。
+       三种状态分清楚：周六（还剩一天半）、周日 16:00 前（只剩当天来回）、
+       周日 16:00 后（这周末收工）（2026-12-10）。 */
+    var _h = _n.getHours();
+    var _msg;
+    if(_n.getDay() === 0 && _h >= 16){
+      _msg = '今天是周日、已经过 16:00，<b>这周末的窗口收了</b>：下面这些是<b>下一个</b>周末的路线。' +
+             '现在正好安排下一趟——订房间、看天气都还来得及。';
+    } else if(_n.getDay() === 0){
+      _msg = '今天是周日，<b>这周末只剩今天</b>：下面这些是<b>下一个</b>周末的路线。' +
+             '想今天就走，只能当天来回、把车程压到 2 小时内（16:00 前到家）。';
+    } else {
+      _msg = '今天是周六，<b>这周末已经在过</b>：下面这些是<b>下一个</b>周末的路线。' +
+             '想今天明天就走，把车程压到 2 小时内、当天来回更现实（周日 16:00 前到家）。';
+    }
+    underwayTip = '<div class="plan-warn" style="margin-bottom:12px">' + _msg + '</div>';
   }
   var head = underwayTip + (wFail ? '<div class="plan-warn" style="margin-bottom:12px">'+
       ((DATA_FROM_CACHE || navigator.onLine === false)
@@ -6242,4 +6256,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1739 -->
+<!-- rebuild-trigger 20261210T1951 -->
