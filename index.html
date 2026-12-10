@@ -3451,7 +3451,11 @@ function tripUrl(){
   var nm = t ? t.name : "";
   /* 名字也带上（2026-11-26）：收到链接的人要能一眼看出"这是谁的哪套方案"，
      而不是打开后看到 3 个光秃秃的编号。base64url 里没有 & 和 = ，拼在 query 里安全。 */
-  return base + "?trip=" + b64e(STATE.trip.join("\n")) + (nm ? "&n=" + b64e(nm) : "");
+  /* 出发时刻也带上（2026-12-10）：长假行程的锚点是「1/1 08:00」而不是「周五 18:00」，
+     不带过去的话，收到链接的人看到的又是一趟被塞进周末框里的行程。 */
+  return base + "?trip=" + b64e(STATE.trip.join("\n")) + (nm ? "&n=" + b64e(nm) : "") +
+    (t && t.anchor ? "&a=" + b64e(t.anchor) : "") +
+    (t && t.anchorSub ? "&s=" + b64e(t.anchorSub) : "");
 }
 
 function shareTrip(){
@@ -3496,6 +3500,11 @@ function loadSharedTrip(){
   var mn = /[?&]n=([^&]+)/.exec(location.search);
   if(mn){ try{ nm = b64d(mn[1]).slice(0, 20); }catch(e){ nm = ""; } }
   var name = nm || "分享来的行程";
+  var anchor = "", anchorSub = "";
+  var ma = /[?&]a=([^&]+)/.exec(location.search);
+  if(ma){ try{ anchor = b64d(ma[1]).slice(0, 24); }catch(e){ anchor = ""; } }
+  var ms = /[?&]s=([^&]+)/.exec(location.search);
+  if(ms){ try{ anchorSub = b64d(ms[1]).slice(0, 40); }catch(e){ anchorSub = ""; } }
 
   /* 分享来的行程**单独存一份**，不覆盖你自己正在做的那份（2026-11-26）。
      以前的做法是把 STATE.trip 直接换掉、给一个"恢复我的"按钮——换方案就等于毁掉手上的方案，
@@ -3506,6 +3515,8 @@ function loadSharedTrip(){
   TRIPS.forEach(function(t){ if(t.name === name) target = t; });
   if(target){ target.ids = ids.slice(); }
   else { target = { id: newTripId(), name: name, ids: ids.slice() }; TRIPS.push(target); }
+  if(anchor) target.anchor = anchor;
+  if(anchorSub) target.anchorSub = anchorSub;
   ACTIVE = target.id; STATE.trip = ids.slice();
   saveTrip(); saveTrips(); renderTrip();
 
@@ -6256,4 +6267,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1951 -->
+<!-- rebuild-trigger 20261210T2048 -->
