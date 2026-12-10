@@ -2541,10 +2541,24 @@ function locateLongRoute(i){
     toast("这趟 " + stops.length + " 站已框好，要一起加进行程吗？", {
       label: "装进行程", stay: 8000,
       onTap: function(){
+        /* 行程面板的锚点原来写死「周五 18:00 / 上海·出发」——那是周末窗口。
+           长假路线（元旦 1/1 08:00 出发）装进去后，锚点还在说周五 18:00，
+           等于把一趟元旦行程塞进周末的框里（2026-12-10）。这里把出发时刻
+           和标签一起记到这份行程上：行程为空且没改过名时，顺手用这条线的名字。 */
+        var cur = activeTrip();
+        var wasEmpty = !STATE.trip.length;
         var added = 0;
         stops.forEach(function(x){
           if(x && STATE.trip.indexOf(x.id) < 0){ STATE.trip.push(x.id); added++; }
         });
+        if(cur && LONG.holiday){
+          cur.anchor = md(LONG.holiday.s) + " 08:00";
+          cur.anchorSub = LONG.holiday.name + " " + LONG.holiday.days + " 天 · 从上海出发";
+          if(wasEmpty && (!cur.name || cur.name === "我的行程")){
+            cur.name = LONG.holiday.name + " " + p.c.city + " " + stops.length + " 站";
+            saveTrips();
+          }
+        }
         saveTrip(); renderTrip();
         toast(added ? "已把 " + added + " 个点装进行程" : "这 " + stops.length + " 个点已经在行程里了");
       }
@@ -3521,7 +3535,10 @@ function renderTripPanel(){
   /* 只报"最远单程"：把每个点的单程加起来不是真实路线，
      报一个假的总时长不如不报。 */
   var maxH = 0;
-  box.innerHTML = '<div class="trip-anchor"><span class="ta-k">周五 18:00</span><span class="ta-v">上海 · 出发</span></div>' +
+  var _cur = activeTrip() || {};
+  box.innerHTML = '<div class="trip-anchor"><span class="ta-k">' +
+      esc(_cur.anchor || "周五 18:00") + '</span><span class="ta-v">' +
+      esc(_cur.anchorSub || "上海 · 出发") + '</span></div>' +
     STATE.trip.map(function(id, i){
     var sp = findSpot(id); if(!sp) return "";
     var d = driveInfo(sp) || {}, f = (sp.overnight || {}).facilities || {};
@@ -6225,4 +6242,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T1652 -->
+<!-- rebuild-trigger 20261210T1739 -->
