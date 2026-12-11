@@ -3063,10 +3063,20 @@ function bind(){
   /* 搜索输入：即时过滤（数据在本地，1021 个点，直接同步过滤即可） */
   (function(){
     var qi = el("q"); if(!qi) return;
+    var _qT = null;
     qi.addEventListener("input", function(){
       STATE.q = qi.value.trim();
-      PLAN.dirty = true;
-      render();
+      render();                       /* 列表/计数立刻跟手 */
+      /* 推荐要重算天气，每敲一个字算一次太贵；停手 500ms 再算 */
+      if(_qT) clearTimeout(_qT);
+      /* 推荐面板只在 setView("plan") 时才看 PLAN.dirty；单靠 render() 不会重算，
+         于是搜索框改了、推荐纹丝不动（第 139 轮实测：搜「莫干衫」计数已经 0，
+         下面还是那三条）。这里直接按当前视图把重算喊起来。 */
+      _qT = setTimeout(function(){
+        _qT = null; PLAN.dirty = true;
+        if(STATE.view === "plan" && typeof loadPlans === "function") loadPlans();
+        else render();
+      }, 500);
     });
     var cl = el("q-clear");
     if(cl) cl.addEventListener("click", function(){
@@ -4717,6 +4727,10 @@ function buildPlans(){
     /* 玩法（2026-11-30）：chip 是用户自己点的，收窄是他的意思，不是我们在替他收窄。
        没点=不限，一个点都不删。 */
     if(PLAN.scene && (s.scenes||[]).indexOf(PLAN.scene) < 0) return false;
+    /* 搜索也要进推荐池（2026-12-11 第 139 轮）：以前搜索只筛列表，
+       于是搜「莫干衫」——顶上计数 0、下面照样躺着三条推荐，看起来像搜索没生效。
+       搜什么，推荐就该围着什么算。 */
+    if(STATE.q && !matchQuery(s, STATE.q)) return false;
     return true;
   });
   /* 季节只做权重，**不做门槛**（owner 2026-11-21：「最佳不是只能去那，你可以推荐但是不要收窄」）。
@@ -5454,6 +5468,15 @@ function planBodyHTML(){
     ? '<div class="plan-loading">正在按新的条件重算…（下面还是上一次的结果）</div>' : '';
   if(PLAN.err)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">没能生成推荐：'+esc(PLAN.err)+'</div>';
+  if(!PLAN.plans.length && STATE.q){
+    var _sug2 = suggestSpots(STATE.q, 3);
+    return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">搜索「' + esc(STATE.q) +
+      '」在推荐池里没有对应的地方。' +
+      (_sug2.length ? '<br>是不是想找：' + _sug2.map(function(nm){
+          return '<button class="chip" data-sug="' + esc(nm) + '">' + esc(nm) + '</button>';
+        }).join(" ") + '？' : '') +
+      '<br><button class="fsum" data-clear-q="1">清掉搜索</button></div>';
+  }
   if(!PLAN.plans.length)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">当前范围内凑不出 3 个点以上的片区。' +
       (PLAN.beenSkipped ? '<br>（你已经去过 '+PLAN.beenSkipped+' 个，都跳过了；' +
@@ -6532,4 +6555,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T2252 -->
+<!-- rebuild-trigger 20261211T2349 -->
