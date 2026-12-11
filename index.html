@@ -4621,6 +4621,11 @@ function buildPlans(){
     if(/码头|停车场|公交|地铁|客运站|收费站|服务区|执法/.test(s.name)) return false;
     /* 坐标可疑的点不进推荐：一个 400km 外的错误图钉，不如本周少给一条路线 */
     if(s.geo_suspect) return false;
+    /* 同一个图钉上的两个点（2026-12-11）：坐标精确到 4 位完全相同，说明它们是
+       从同一篇笔记的"定位"推出来的，至少有一个是错的。地图上照旧显示、详情里也
+       写了"位置可能有偏差"，但不能进路线——把一家人送到一个不存在的地方，
+       比少给一条路线糟得多。 */
+    if(coordTwinOf(s)) return false;
     /* 玩法（2026-11-30）：chip 是用户自己点的，收窄是他的意思，不是我们在替他收窄。
        没点=不限，一个点都不删。 */
     if(PLAN.scene && (s.scenes||[]).indexOf(PLAN.scene) < 0) return false;
@@ -5780,6 +5785,7 @@ function buildLong(idx){
     if(!longDogOK(s)) return false;
     if(spotCoord(s) == null) return false;
     if(s.geo_suspect) return false;
+    if(coordTwinOf(s)) return false;
     if(s.kind === "transit") return false;
     if(/码头|停车场|公交|地铁|客运站|收费站|服务区|执法/.test(s.name)) return false;
     /* 场景筛选（2026-12-10）：长假跑 500 公里，是为了"溯溪"还是"古村"，看的是两批地方。
@@ -6421,4 +6427,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T1352 -->
+<!-- rebuild-trigger 20261211T1442 -->
