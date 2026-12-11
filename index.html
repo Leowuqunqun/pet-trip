@@ -354,6 +354,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   font-size:var(--t-xs);color:var(--ink-2);line-height:1.7;
 }
 .card-facts .fact + .fact::before{content:"·";margin:0 7px;color:var(--ink-3)}
+/* 劝阻和属性不能长一样（第 141 轮）：排第一、加重、rose 色，扫一眼就知道先读它 */
+.card-facts .fact.warn{color:var(--rose);font-weight:700}
 .card-anchor{
   display:inline-flex;align-items:center;gap:3px;margin-top:6px;padding:4px 9px;
   border-radius:999px;border:1px solid var(--brand-soft);background:transparent;
@@ -1906,11 +1908,14 @@ function renderCards(list, totalAll){
     else if(dk === "unknown") facts.push('<span class="fact" style="color:var(--ink-3)">犬政策没写</span>');
     if(inBeen(s.id)) facts.push('<span class="fact" style="color:var(--ink-3)">去过了</span>');
     if(nk !== "unknown") facts.push('<span class="fact">'+esc(NIGHT_LABEL[nk][0])+'</span>');
-    /* 季节标签：现在是"适合/最佳"就点明，明确不建议的也点明（避免白跑一趟） */
+    /* 季节结论：现在是"适合/最佳"就点明，明确不建议的也点明（避免白跑一趟）。
+       2026-12-12 第 141 轮：冬天那张卡原来是「默认允许 · 可野营 · 冬季不建议 · 草坪遛弯」——
+       "别现在去"和"这地方有草坪"长得一模一样，还排第三，读者会把它当同类属性扫过去。
+       季节否决属于"劝阻"，不是"属性"，所以排到行首并加重；属性照旧跟在后面。 */
     (function(){
-      var t = seasonTier(s, seasonOf(new Date()));
-      if(t === 3) facts.push('<span class="fact" style="color:var(--terra-2)">'+seasonOf(new Date())+'季最佳</span>');
-      else if(t === 0) facts.push('<span class="fact" style="color:var(--rose)">'+seasonOf(new Date())+'季不建议</span>');
+      var t = seasonTier(s, seasonOf(new Date())), sn = seasonOf(new Date());
+      if(t === 3) facts.push('<span class="fact" style="color:var(--terra-2)">'+sn+'季最佳</span>');
+      else if(t === 0) facts.unshift('<span class="fact warn">'+sn+'季不建议来</span>');
     })();
     (s.scenes||[]).slice(0,2).forEach(function(x){
       facts.push('<span class="fact">'+esc(x)+'</span>');
@@ -6568,4 +6573,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T0257 -->
+<!-- rebuild-trigger 20261212T0507 -->
