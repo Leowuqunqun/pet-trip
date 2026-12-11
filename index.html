@@ -664,6 +664,13 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .trip-tab .tt-n{font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
 .trip-tab.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .trip-tab.add{border-style:dashed;color:var(--ink-3)}
+/* 分享来的行程：常驻一条，别让"回到我的"只活在 toast 里 */
+.trip-shared{display:flex;align-items:center;gap:10px;justify-content:space-between;
+  margin:10px 20px 0;padding:9px 12px;border-radius:10px;background:var(--brand-soft,#eef4ff);
+  color:var(--ink-2);font-size:12.5px;flex:none}
+.trip-shared[hidden]{display:none}
+.trip-shared button{flex:none;border:1px solid var(--brand);background:#fff;color:var(--brand);
+  font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:99px;cursor:pointer}
 
 /* 票根虚线：上下用重复短划，边缘两个缺口，分隔"这份行程叫什么"和"它由什么组成" */
 .ts-perf{height:1px;margin:13px 0 0;flex:none;
@@ -1238,6 +1245,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
     </div>
     <div class="ts-perf"></div>
     <div class="trip-tabs" id="trip-tabs"></div>
+    <div class="trip-shared" id="trip-shared" hidden></div>
     <div id="trip-list"></div>
     <div class="ts-foot">
       <button id="trip-share-panel" class="primary">分享这份行程</button>
@@ -3222,6 +3230,25 @@ function renderTripTabs(){
       esc(t.name) + '<span class="tt-n">' + t.ids.length + '</span></button>';
   }).join("");
   box.innerHTML = html;
+  /* 分享来的行程要留一个**常驻**出口（2026-12-11）。
+     以前只有一条 8 秒 toast 带「回到我的」——toast 一过，用户手里就只剩别人的行程，
+     自己的那份还躺在标签条里却没人告诉他能点回去。这条提示条跟着行程存，不跟着 toast 走。 */
+  var sb = el("trip-shared");
+  if(sb){
+    if(cur && cur.shared && cur.backTo){
+      sb.hidden = false;
+      sb.innerHTML = '<span>这是 <b>' + esc(cur.name) + '</b> 分享来的行程，你自己的还在</span>' +
+        '<button id="trip-shared-back">回到我的</button>';
+      var b = el("trip-shared-back");
+      if(b) b.onclick = function(){
+        var back = cur.backTo;
+        switchTrip(back);
+        toast("已回到你自己的行程");
+      };
+    } else {
+      sb.hidden = true; sb.innerHTML = "";
+    }
+  }
 }
 
 /* ───────── 去过了（2026-11-24） ─────────
@@ -3518,6 +3545,30 @@ function loadSharedTrip(){
   else { target = { id: newTripId(), name: name, ids: ids.slice() }; TRIPS.push(target); }
   if(anchor) target.anchor = anchor;
   if(anchorSub) target.anchorSub = anchorSub;
+  target.shared = true;
+  /* backTo 每次打开都重算，不能沿用上次存的（2026-12-11 实测踩到）：
+     如果对方上次打开后就停在这份分享行程上，prevActive 正好等于 target.id，
+     沿用旧的 backTo 会把人送进「另一份也是分享的」行程里，而"回到我的"根本没有落点。
+     这时候要找的是他**自己的**那份（非分享的）。没有就老老实实不给出口。 */
+  var backToId = "";
+  if(prevActive && prevActive !== target.id){
+    backToId = prevActive;
+  } else if(prevIds.length){
+    /* 手上这份行程不属于任何别的行程对象（对方上次打开后就停在这份分享行程上，
+       而已有行程只存在于 pp-trip-v1 里）——那就当场把它**存成一份自己的行程**，
+       否则下一步覆盖 ids 就把它抹掉了，"回到我的"也就没有落点。 */
+    var mine = null;
+    for(var _i = 0; _i < TRIPS.length; _i++){
+      var _t = TRIPS[_i];
+      if(_t.id !== target.id && !_t.shared && _t.ids.join() === prevIds.join()){ mine = _t; break; }
+    }
+    if(!mine){
+      mine = { id: newTripId(), name: "我的行程", ids: prevIds.slice() };
+      TRIPS.push(mine);
+    }
+    backToId = mine.id;
+  }
+  if(backToId) target.backTo = backToId; else delete target.backTo;
   ACTIVE = target.id; STATE.trip = ids.slice();
   saveTrip(); saveTrips(); renderTrip();
 
@@ -5275,6 +5326,10 @@ function sceneBarHTML(){
 function planBodyHTML(){
   if(PLAN.state==="loading" && !PLAN.plans.length)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">正在取天气、算路线…</div>';
+  /* 已经有结果、又点了新的玩法/周末时，旧卡片要留在原地（别闪成空白），
+     但必须明说"还在算"——重算这几秒里池子数字还是旧的，不说清楚就像点了没反应。 */
+  var busy = PLAN.state==="loading"
+    ? '<div class="plan-loading">正在按新的条件重算…（下面还是上一次的结果）</div>' : '';
   if(PLAN.err)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">没能生成推荐：'+esc(PLAN.err)+'</div>';
   if(!PLAN.plans.length)
@@ -5388,7 +5443,7 @@ function planBodyHTML(){
       '</div></details>';
 
   /* 顶部已经统一说过"这周不建议出发"时，卡片里就不再重复同一句话 */
-  return weekBarHTML() + sceneBarHTML() + head +
+  return weekBarHTML() + sceneBarHTML() + busy + head +
     /* 三条路线是**互相比较的选项**，不是一篇流水账——所以并排成一组卡片，
        手机横着划、桌面铺成一排（owner 2026-11-27：「把不同选项的当做卡片组来展示」）。 */
     '<div class="plan-cards">' +
@@ -5588,15 +5643,22 @@ document.addEventListener("click", function(e){
 });
 
 function loadPlans(){
+  /* 先起的算，后落地的赢（2026-12-11）。原来没有序号：换玩法/换周末时，
+     前一次 buildPlans 还在等天气，它一落地就把**旧条件**算出的名单盖到新结果上——
+     表现是"点「玩水」池子 990 不动，点回「不限」才变成玩水的 337"，整整慢一拍。
+     迟到的结果现在直接丢掉，只认当前这一代。 */
+  var gen = (PLAN.gen = (PLAN.gen || 0) + 1);
   PLAN.dirty = false;
   /* 条件变了（换周末/改车程）就回到第一批，否则会带着上一次的翻页深度看新结果 */
   PLAN.page = 0;
   PLAN.state="loading"; PLAN.err=""; renderPlan();
   buildPlans().then(function(list){
+    if(gen !== PLAN.gen) return;
     PLAN.plans = list; PLAN.state="done";
     PLAN.at = Date.now();
     renderPlan();
   }).catch(function(e){
+    if(gen !== PLAN.gen) return;
     PLAN.state="error"; PLAN.err=(e&&e.message)||"未知错误"; renderPlan();
   });
 }
@@ -6340,4 +6402,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261210T2313 -->
+<!-- rebuild-trigger 20261211T1215 -->
