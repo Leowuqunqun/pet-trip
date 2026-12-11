@@ -2241,7 +2241,7 @@ function renderSceneBar(){
   /* 「有实拍」（2026-11-25）：312 个点没有实拍图。带狗出门前最想知道的是"长啥样"，
      而列表里没有图的卡片只剩一个类型图标，很难判断值不值得开一小时车。
      给一个显式条件，让主人能一键只看有图的。 */
-  var nPhoto = DATA.spots.filter(function(s){ return (s.photos||[]).length; }).length;
+  var nPhoto = DATA.spots.filter(function(s){ return photoCount(s) > 0; }).length;
   el("fpanel-derived").innerHTML =
     '<button class="chip" data-f="night" aria-pressed="false">能过夜 ' +
       '<b style="font-weight:600;opacity:.6">' + nNight + '</b></button>' +
@@ -2426,6 +2426,23 @@ function lazyPaintSources(id){
 /* 详情包顺带送回来的犬政策引文（2026-12-11）：主包只带判定（policy/basis），
    引文挪到 spots-detail.json —— 它是主包 gzip 的 31%，而只在详情页那一个引文框里出现。
    补不上不影响任何判定，页面显示的是 policy；引文只是"凭什么这么判"的证据。 */
+/* 实拍图张数（2026-12-11 第 134 轮）：主包只留封面，真实张数在 pn 里。
+   卡片上的"有实拍 3 张"、评分里的 +1、详情画廊都走这一个函数，别各自去数数组长度。 */
+function photoCount(s){ return s ? (s.pn || ((s.photos||[]).length)) : 0; }
+
+/* 详情包顺带送回来的画廊（同上的另一半）：点开详情才拉，补不上就只有封面一张。 */
+function absorbPhotos(map){
+  if(!map || !DATA || !DATA.spots) return;
+  for(var i=0;i<DATA.spots.length;i++){
+    var s = DATA.spots[i], extra = map[s.id] && map[s.id].ph;
+    if(!extra || !extra.length) continue;
+    /* 补过一次就不再补（2026-12-11）：详情包在"预热"和"点开"两条路上都会送来，
+       不设这道闸，12 张图会被追加成 23 张——门禁第一次跑就抓到了。 */
+    if((s.photos||[]).length >= photoCount(s)) continue;
+    s.photos = (s.photos||[]).concat(extra);
+  }
+}
+
 function absorbDogEvidence(map){
   if(!map || !DATA || !DATA.spots) return;
   for(var i=0;i<DATA.spots.length;i++){
@@ -2449,6 +2466,7 @@ function lazyFetchSources(id){
     LAZY_SRC.map = m || {};
     LAZY_SRC.state = "ok";
     absorbDogEvidence(LAZY_SRC.map);
+    absorbPhotos(LAZY_SRC.map);
     lazyPaintSources(id);
   }).catch(function(){
     /* 失败不能是永久状态：山里断网点开一次，到有信号的地方再点开应该能重试。 */
@@ -4070,7 +4088,7 @@ function scoreSpot(s, season){
   var ev = on.evidence||[];
   if(ev.length){ sc+=3; why.push({t:"过夜有笔记原话", s:"过夜"}); }
   if(fac.toilet===true){ sc+=1; why.push({t:"写明有卫生间", s:"设施"}); }
-  if((s.photos||[]).length){ sc+=1; why.push({t:"有实拍图 "+s.photos.length+" 张", s:"图"}); }
+  if(photoCount(s)){ sc+=1; why.push({t:"有实拍图 "+photoCount(s)+" 张", s:"图"}); }
 
   /* 季节档位：3 加分、1 减分、0 重减 —— 让同一次推荐里优先挑当季的站 */
   var tier = seasonTier(s, season);
@@ -5983,7 +6001,7 @@ function buildLong(idx){
 
 function longStopHTML(s, prev){
   var k = dogKey(s), nk = nightKey(s);
-  var photos = (s.photos || []).length;
+  var photos = photoCount(s);
   var bits = [DOG_LABEL[k][0], NIGHT_LABEL[nk][0]];
   if(photos) bits.push("有实拍 " + photos);
   /* 站与站之间多远（2026-12-10）：只写"单程 3h30"是离上海的距离，
@@ -6423,6 +6441,8 @@ fetch("spots.json", {cache:"no-cache"})
         LAZY_SRC.map = m || {};
         LAZY_SRC.state = "ok";
         absorbDogEvidence(LAZY_SRC.map);
+        absorbPhotos(LAZY_SRC.map);
+    absorbPhotos(LAZY_SRC.map);
         /* 预热期间用户可能已经点开了详情：那时 lazyFetchSources 会因为 loading 直接返回，
            这边补画一次，否则来源栏会一直停在加载中。 */
         if(STATE.active) lazyPaintSources(STATE.active);
@@ -6459,4 +6479,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T1732 -->
+<!-- rebuild-trigger 20261211T2010 -->
