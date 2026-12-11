@@ -5252,9 +5252,12 @@ function saveLongIcs(idx){
 }
 
 function planCardHTML(p, idx, quiet){
+  /* 全被天气挡住时不能再编号（2026-12-11 第 138 轮）：截图里那周全国降水 84%+，
+     顶上是"这周末不建议出发"，下面第一张卡却顶着「1. 嘉善·东厍村」——编号就是推荐语气，
+     而它其实是备选。这种自相矛盾只能靠"备选"字样替掉数字，不能靠那行小字解释。 */
   var head = '<div class="plan-head"><span class="plan-tag '+
     (p.kind==="两晚三天"?"pt-2d":"pt-1d")+'">'+esc(p.kind)+'</span>'+
-    '<h4>'+(idx+1)+'. '+esc(p.name)+'</h4></div>';
+    '<h4>'+(PLAN.gateAll ? '备选 · ' : (idx+1)+'. ')+esc(p.name)+'</h4></div>';
   /* 为什么是这一条：把评分用到的证据直接写出来（owner 2026-11-27：「3 需要，但不要把热度算进去」）。
      这些理由本身就是排序用的那几项，不是装饰文案——改排序就得改这里。 */
   var whyHTML = (p.why && p.why.length)
@@ -6529,4 +6532,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T2156 -->
+<!-- rebuild-trigger 20261211T2252 -->
