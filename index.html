@@ -4055,9 +4055,11 @@ function scoreSpot(s, season){
   else if(tier === 1){ sc -= 2; }
   else if(tier === 0){ sc -= 8; }
 
-  var text = String(dog.evidence||"") + " " +
-             ev.map(function(e){ return String(e&&e.quote||""); }).join(" ");
+  var text = ev.map(function(e){ return String(e&&e.quote||""); }).join(" ");
   var hit = (SEASON_WORDS[season]||[]).filter(function(w){ return text.indexOf(w)>=0; })[0];
+  /* 犬政策原话挪到详情包以后（2026-12-11），这句原文扫不到了：构建期把命中结果
+     用 dv 带回来，措辞和原来一模一样，不然这条 +2 会静默消失。 */
+  if(!hit && s.dv && s.dv[season]) hit = s.dv[season];
   if(hit){ sc+=2; why.push({t:"原话提到「"+hit+"」，"+season+"季正合适", s:"笔记"}); }
 
   /* 类型权重（2026-11-27，去掉热度之后补上的）：没有"有多少人在发"这个信号，
@@ -6419,4 +6421,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T1343 -->
+<!-- rebuild-trigger 20261211T1352 -->
