@@ -1371,14 +1371,18 @@ function fmtClock(hourFloat){
   return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
 }
 
-function hm(h){var t=Math.round(h*60);return Math.floor(t/60)+"h"+(t%60?String(t%60).padStart(2,"0"):"");}
-/* 卡片上的车程用中文读法：0h27 是机器写法，27 分 才是人话 */
-function hmCN(h){
-  var t = Math.round(h * 60), hh = Math.floor(t / 60), mm = t % 60;
-  if(hh && mm) return hh + " 小时 " + mm + " 分";
-  if(hh) return hh + " 小时";
-  return mm + " 分";
+/* 时长只留一种写法（2026-12-12 第 140 轮）：原来同一条车程在三个地方写成
+   「单程 26 分」「距上海 1.4 小时」「单程 3h30」——三套单位，同一个数字。
+   现在一律「26 分钟 / 1 小时 24 分 / 2 小时」。改这里，全站的时长都跟着统一。 */
+function hm(h){
+  var t = Math.round((Number(h)||0) * 60);
+  if(t < 1) return "不到 1 分钟";
+  var hh = Math.floor(t/60), mm = t % 60;
+  if(!hh) return mm + " 分钟";
+  return hh + " 小时" + (mm ? " " + mm + " 分" : "");
 }
+/* 卡片上的车程用中文读法：0h27 是机器写法，27 分 才是人话 */
+function hmCN(h){ return hm(h); }
 function tag(txt,cls){return '<span class="tag '+cls+'">'+esc(txt)+'</span>';}
 /* 卡片上的「加入行程」按钮：整行右侧、垂直居中（2026-11-20 owner 要求） */
 function tripBtnHTML(id){
@@ -2729,7 +2733,7 @@ function openDetail(id){
   if (_nl) _sum.push('<span class="tag ' + _nl[1] + '">' + esc(_nl[0]) + '</span>');
   var _h = (d || {}).hours_oneway;
   if (typeof _h === "number" && _h > 0) {
-    _sum.push('<span class="tag n">车程 ' + (_h.toFixed(1).replace(/\.0$/, "")) + ' 小时</span>');
+    _sum.push('<span class="tag n">车程 ' + hm(_h) + '</span>');
   }
   if (_sum.length) html += '<div class="dsum">' + _sum.join("") + '</div>';
 
@@ -4174,8 +4178,8 @@ function scoreSpot(s, season){
   var hrs = (s.drive && s.drive.hours_oneway != null) ? s.drive.hours_oneway : null;
   if(hrs != null){
     why.push({ t: hrs <= 1.5
-      ? ("距上海 " + hrs.toFixed(1) + " 小时，当天来回不累")
-      : ("距上海 " + hrs.toFixed(1) + " 小时，得住一晚"), s:"车程" });
+      ? ("距上海 " + hm(hrs) + "，当天来回不累")
+      : ("距上海 " + hm(hrs) + "，得住一晚"), s:"车程" });
   }
   var scn = (s.scenes || []).slice(0, 2);
   if(scn.length){ why.push({ t:"适合" + scn.join("·"), s:"场景" }); }
@@ -4884,9 +4888,18 @@ function buildPlans(){
          场景（适合玩水·溯溪）不进理由行，免得一行字塞五个词。 */
       var hard = uniq.filter(function(w){ return w.s !== "图" && w.s !== "车程" && w.s !== "场景"; });
       var soft = uniq.filter(function(w){ return w.s === "图" || w.s === "设施"; });
+      /* 车程这一行必须说清是**哪一站**的车程（2026-12-12 第 140 轮）：
+         理由是从这条线所有站里挑的，于是出现过"嘉善·东厍村（1.42h）"下面写着
+         "距上海 2 小时 5 分"——那个数字其实是同一条线里另一站（琵琶岛 2.08h）的。
+         卡片上的数字必须对得上卡片上的名字；一站一条时说"距上海"，多站时说"最远一站"。 */
+      var _mxH = 0;
+      (pl.stops||[]).forEach(function(x){ var h = spotH(x.s); if(h != null && h > _mxH) _mxH = h; });
       var driveWhy = uniq.filter(function(w){ return w.s === "车程"; });
       pl.why = hard.slice(0, 2);
-      if(driveWhy.length) pl.why.push(driveWhy[0]);
+      if(_mxH > 0){
+        pl.why.push({ t: ((pl.stops||[]).length > 1 ? "最远一站 距上海 " : "距上海 ") +
+          hm(_mxH) + (_mxH > 1.5 ? "，得住一晚" : "，当天来回不累"), s: "车程" });
+      } else if(driveWhy.length) pl.why.push(driveWhy[0]);
       else pl.why = pl.why.concat(soft.slice(0, 1));
       if(!pl.why.length) pl.why = uniq.slice(0, 3);
     });
@@ -6555,4 +6568,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T2349 -->
+<!-- rebuild-trigger 20261212T0257 -->
