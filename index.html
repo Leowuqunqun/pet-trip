@@ -2400,6 +2400,21 @@ function lazyPaintSources(id){
   }).join("");
 }
 
+/* 详情包顺带送回来的犬政策引文（2026-12-11）：主包只带判定（policy/basis），
+   引文挪到 spots-detail.json —— 它是主包 gzip 的 31%，而只在详情页那一个引文框里出现。
+   补不上不影响任何判定，页面显示的是 policy；引文只是"凭什么这么判"的证据。 */
+function absorbDogEvidence(map){
+  if(!map || !DATA || !DATA.spots) return;
+  for(var i=0;i<DATA.spots.length;i++){
+    var s = DATA.spots[i], e = map[s.id] && map[s.id].dog_evidence, dg = s.dog;
+    if(!e || !dg) continue;
+    if(!Array.isArray(dg)){ if(!dg.evidence) dg.evidence = e; continue; }
+    for(var j=0;j<dg.length && j<e.length;j++){
+      if(e[j] && !dg[j].evidence) dg[j].evidence = e[j];
+    }
+  }
+}
+
 function lazyFetchSources(id){
   if(LAZY_SRC.state === "ok"){ lazyPaintSources(id); return; }
   if(LAZY_SRC.state !== "idle") return;
@@ -2410,6 +2425,7 @@ function lazyFetchSources(id){
   }).then(function(m){
     LAZY_SRC.map = m || {};
     LAZY_SRC.state = "ok";
+    absorbDogEvidence(LAZY_SRC.map);
     lazyPaintSources(id);
   }).catch(function(){
     /* 失败不能是永久状态：山里断网点开一次，到有信号的地方再点开应该能重试。 */
@@ -6366,6 +6382,7 @@ fetch("spots.json", {cache:"no-cache"})
       }).then(function(m){
         LAZY_SRC.map = m || {};
         LAZY_SRC.state = "ok";
+        absorbDogEvidence(LAZY_SRC.map);
         /* 预热期间用户可能已经点开了详情：那时 lazyFetchSources 会因为 loading 直接返回，
            这边补画一次，否则来源栏会一直停在加载中。 */
         if(STATE.active) lazyPaintSources(STATE.active);
@@ -6402,4 +6419,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T1215 -->
+<!-- rebuild-trigger 20261211T1343 -->
