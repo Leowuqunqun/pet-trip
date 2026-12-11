@@ -5832,7 +5832,10 @@ function buildLong(idx){
     var sleeps = c.spots.filter(function(s){ return !!sleepKind(s); });
     c.sleeps = sleeps;
     c.city = (function(){
-      var n = {}; c.spots.forEach(function(s){ if(s.city) n[s.city] = (n[s.city]||0)+1; });
+      /* 片区名用地级市（2026-12-11）：原来是"这个片子里最常见的 city 原值"，于是
+         宣城被拆成"泾县""宁国"两条路线、湖州和安吉各算一座城——同一座城市在列表里
+         出现两次，用户只会觉得重复。现在每个点的 city 先归到地级市再取众数。 */
+      var n = {}; c.spots.forEach(function(s){ var k = cityParent(s.city); if(k) n[k] = (n[k]||0)+1; });
       var best = "", bn = 0;
       Object.keys(n).forEach(function(k){ if(n[k] > bn){ bn = n[k]; best = k; } });
       return best || c.spots[0].province || "";
@@ -5890,7 +5893,7 @@ function buildLong(idx){
        而且实测四个片区的真实路网顺序与直线最近邻仅差 ±0.3h（见 LOG 2026-12-10），
        覆盖不到八成就不值得混用两种口径——宁可直接用直线，也别给出一个谁都不信的顺序。 */
     var rrPts = left.filter(function(s){
-      return typeof s.rr === "number" && s.city === c.city;
+      return typeof s.rr === "number" && cityParent(s.city) === c.city;
     });
     var useRR = rrPts.length >= Math.ceil(left.length * 0.8);
     var withRR = useRR ? rrPts.sort(function(a,b){ return a.rr - b.rr; }) : [];
@@ -6456,4 +6459,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261211T1635 -->
+<!-- rebuild-trigger 20261211T1706 -->
