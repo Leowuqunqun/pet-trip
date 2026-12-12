@@ -3748,8 +3748,10 @@ function renderTripPanel(){
       return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2); }
     function short(nm){ return nm.length > 12 ? nm.slice(0, 12) + "…" : nm; }
     var bits = [];
-    if(d1 && d1.hours_oneway) bits.push('18:00 走，最早 ' + hhmm((18 + d1.hours_oneway) * 60) + ' 到' + short(_a.name));
-    if(d2 && d2.hours_oneway) bits.push('周日 16:00 前到家，最晚 ' + hhmm((16 - d2.hours_oneway) * 60) + ' 从' + short(_b.name) + '走');
+    /* 地点名两侧加「」：中文里「从」+ 地名连排会把「从前…」读成一个词
+       （2026-12-12 第 150 轮，「从前马岭古道出发」就是这么来的）。 */
+    if(d1 && d1.hours_oneway) bits.push('18:00 走，最早 ' + hhmm((18 + d1.hours_oneway) * 60) + ' 到「' + short(_a.name) + '」');
+    if(d2 && d2.hours_oneway) bits.push('周日 16:00 前到家，最晚 ' + hhmm((16 - d2.hours_oneway) * 60) + ' 从「' + short(_b.name) + '」走');
     if(bits.length) _win = '<div class="trip-window">' + esc(bits.join(' · ')) + '</div>';
   })();
   box.innerHTML = '<div class="trip-anchor"><span class="ta-k">' +
@@ -6284,7 +6286,7 @@ function longPlanHTML(p, idx){
       if(hh == null) return "";
       var latest = 18 - hh;
       var when = latest <= 0 ? "天黑前就到不了家（单程就超过 18 小时）"
-               : "想 18:00 前到家，最后一天 " + fmtClock(latest) + " 前从 " + esc(tail.name) + " 出发";
+               : "想 18:00 前到家，最后一天 " + fmtClock(latest) + " 前要从「" + esc(tail.name) + "」出发";
       return '<div class="plan-line"><b>返程</b>最后一站回上海约 ' + esc(hm(hh)) + '，' + when + '</div>';
     })() +
     '<div class="plan-acts">' +
@@ -6616,4 +6618,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1320 -->
+<!-- rebuild-trigger 20261212T1415 -->
