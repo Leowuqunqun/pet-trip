@@ -592,6 +592,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .legend i{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;flex:none}
 .legend i svg{width:9px;height:9px}
 /* ── 行程条 ── */
+.plan-trip{background:transparent;border:1px solid var(--line);color:var(--ink-2);
+  font:inherit;font-size:13px;border-radius:999px;padding:0 14px;min-height:38px;cursor:pointer}
+.plan-trip:active{background:var(--brand-soft)}
 .tripbar{display:none;align-items:center;gap:8px;margin:0 12px 8px;padding:9px 12px;background:var(--ink);color:#fff;border-radius:12px;font-size:13px}
 .tripbar.on{display:flex}
 .tripbar .tb-btn{margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer}
@@ -937,6 +940,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   /* 2026-12-09 实测：这个按钮在 390px 宽下被 flex 挤成 44×94，"重查天气"竖着排三行。
      它右边本来就该站住，不该参与缩放。 */
   .home-refresh[disabled],#plan-refresh[disabled]{opacity:.55}
+  .home-trip{flex:none;margin-left:auto;font:inherit;font-size:12px;font-weight:600;
+    background:var(--brand-soft);border:1px solid var(--brand);color:var(--brand);
+    border-radius:999px;padding:0 12px;min-height:34px;cursor:pointer}
+  .home-trip + .home-refresh{margin-left:8px}
   .home-refresh{flex:none;margin-left:auto;font:inherit;font-size:12px;font-weight:600;
     color:var(--brand-2);background:var(--brand-soft);border:1px solid var(--line-2);
     border-radius:999px;padding:8px 12px;cursor:pointer}
@@ -1162,6 +1169,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   <div class="home" id="home">
     <div class="home-top">
       <div class="home-sub" id="home-sub">本周带狗去哪</div>
+      <button class="home-trip" id="home-trip" style="display:none">行程</button>
       <button class="home-refresh" id="home-refresh">重查天气</button>
     </div>
     <div class="home-body" id="home-body"></div>
@@ -1288,6 +1296,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
       <div class="skel-card"></div><div class="skel-card" style="height:180px"></div>
     </div>
     <div class="trip-actions">
+      <!-- 行程入口（2026-12-13 第 162 轮）：行程条只活在**地图**那块的头部里，
+           于是在默认的推荐页加完点位，屏幕上没有任何东西告诉你"行程在哪儿看"——
+           得先切到地图。这里补一个同款入口，和地图上那个按钮做同一件事。 -->
+      <button id="plan-trip" class="plan-trip" style="display:none">行程 0 个点 ›</button>
       <button id="plan-refresh" class="primary">重新查天气</button>
       <button id="plan-close">关闭</button>
     </div>
@@ -3883,6 +3895,16 @@ function renderTrip(){
   var bar = el("tripbar");
   if(!STATE.trip.length){ bar.classList.remove("on"); }
   else { bar.classList.add("on"); el("trip-count").textContent = STATE.trip.length; }
+  var pt = el("plan-trip");
+  if(pt){
+    if(STATE.trip.length){ pt.style.display = ""; pt.textContent = "行程 " + STATE.trip.length + " 个点 ›"; }
+    else pt.style.display = "none";
+  }
+  var ht = el("home-trip");
+  if(ht){
+    if(STATE.trip.length){ ht.style.display = ""; ht.textContent = "行程 " + STATE.trip.length + " ›"; }
+    else ht.style.display = "none";
+  }
   if(el("trip-panel").classList.contains("open")) renderTripPanel();
   drawTripLine();
 }
@@ -3935,6 +3957,16 @@ function fitTrip(){
 }
 
 function bindTrip(){
+  var pt = el("plan-trip");
+  if(pt) pt.addEventListener("click", function(){
+    renderTripPanel(); el("trip-panel").classList.add("open");
+    fitTrip();
+  });
+  var ht = el("home-trip");
+  if(ht) ht.addEventListener("click", function(){
+    renderTripPanel(); el("trip-panel").classList.add("open");
+    fitTrip();
+  });
   el("trip-open").addEventListener("click", function(){
     renderTripPanel(); el("trip-panel").classList.add("open");
     fitTrip();
@@ -6663,4 +6695,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0029 -->
+<!-- rebuild-trigger 20261213T0121 -->
