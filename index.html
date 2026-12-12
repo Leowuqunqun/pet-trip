@@ -787,6 +787,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .day-trip .dt-h{font-size:12px;color:var(--ink-3);flex:none}
 .day-trip .dt-b{flex:none;font:inherit;font-size:12px;border:1px solid var(--brand);color:var(--brand);
   background:var(--brand-soft);border-radius:999px;padding:0 10px;min-height:30px;cursor:pointer}
+.day-trip .dt-ics{margin-top:10px;font:inherit;font-size:12px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink-2);border-radius:999px;padding:0 12px;min-height:32px;cursor:pointer}
 .day-trip .dt-note{font-size:11px;color:var(--ink-3);margin-top:8px;line-height:1.6}
 .plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:stretch}
 .plan-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:15px;
@@ -3195,6 +3197,7 @@ function bind(){
       tb.textContent = now ? "✓ 已加入" : "＋ 行程";
       return;
     }
+    if(e.target.closest(".day-trip [data-day-ics]")){ e.preventDefault(); saveDayTripIcs(); return; }
     var nb = e.target.closest(".day-trip [data-id]");
     if(nb){ e.preventDefault(); openDetail(nb.getAttribute("data-id")); return; }
   }
@@ -5333,6 +5336,46 @@ function icsForPlan(idx){
     filename: "带狗去哪儿-" + w.fri.slice(5).replace("-","") + "-" + w.sun.slice(5).replace("-","") + ".ics"
   };
 }
+/* 「今天就走」也进日历（2026-12-13 第 166 轮）：当天来回没有底稿可存，人一忙就忘。
+   出发时间取"下一个整点、但不早于 9 点"——凌晨点这个按钮时排 09:00 才合理。 */
+function icsForDayTrip(){
+  var picks = dayTripPick();
+  if(picks.length < 2) return null;
+  var n = new Date();
+  var startH = Math.max(9, Math.min(15, n.getHours() + 1));
+  var pad = function(v){ return (v < 10 ? "0" : "") + v; };
+  var ymd = function(d){ return d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()); };
+  var day = ymd(n);
+  var names = picks.map(function(sp){ return sp.name; }).filter(Boolean);
+  var desc = [ "当天来回：" + names.join(" → "),
+               "每站车程：" + picks.map(function(sp){ return sp.name + " " + hmShort(spotH(sp)); }).join(" · "),
+               "16:00 前到家（周日窗口的口径）。出发前打电话确认今天开不开门。" ];
+  var lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pet-trip//dogcamp//CN",
+    "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    "UID:" + day + "-daytrip@dogcamp",
+    "DTSTAMP:" + icsStamp(),
+    "DTSTART:" + day + "T" + pad(startH) + "0000",
+    "DTEND:" + day + "T160000",
+    "SUMMARY:" + icsEsc("带狗当天来回：" + names[0]),
+    "LOCATION:" + icsEsc(names[0] || ""),
+    "DESCRIPTION:" + icsEsc(desc.join("\n")),
+    "URL:https://leowuqunqun.github.io/pet-trip/",
+    "END:VEVENT", "END:VCALENDAR"
+  ];
+  return { text: lines.map(icsFold).join("\r\n") + "\r\n",
+           filename: "带狗当天来回-" + day.slice(4) + ".ics" };
+}
+function saveDayTripIcs(){
+  var r = icsForDayTrip();
+  if(!r){ toast("今天这条还没凑齐两站"); return; }
+  var a = document.createElement("a");
+  a.setAttribute("download", r.filename);
+  a.setAttribute("href", "data:text/calendar;charset=utf-8," + encodeURIComponent(r.text));
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("已下载日历文件，导进手机日历就行");
+}
+
 function saveIcs(idx){
   var r = icsForPlan(idx);
   if(!r){ toast("这条路线还没准备好"); return; }
@@ -5672,6 +5715,7 @@ function dayTripHTML(){
         '<button class="dt-b" data-trip="' + esc(sp.id) + '">＋ 行程</button></div>';
     }).join("") +
     '<div class="dt-note">16:00 前要到家，按这个顺序玩刚好；出发前打个电话确认今天开不开门。</div>' +
+    '<button class="dt-ics" data-day-ics="1">加进日历</button>' +
     '</div>';
 }
 
@@ -6802,4 +6846,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0410 -->
+<!-- rebuild-trigger 20261213T0459 -->
