@@ -1385,6 +1385,13 @@ function hm(h){
 }
 /* 卡片上的车程用中文读法：0h27 是机器写法，27 分 才是人话 */
 function hmCN(h){ return hm(h); }
+/* 滑杆读数用短格式（2026-12-12 第 144 轮）：`2.0h` 和正文的「2 小时」不是一套写法，
+   同屏出现就像两个系统。整数去掉小数点：3 → 「3 小时」，3.5 → 「3.5 小时」。 */
+function hmShort(h){
+  if(h == null) return "不限";
+  var v = Math.round(h * 10) / 10;
+  return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + " 小时";
+}
 function tag(txt,cls){return '<span class="tag '+cls+'">'+esc(txt)+'</span>';}
 /* 卡片上的「加入行程」按钮：整行右侧、垂直居中（2026-11-20 owner 要求） */
 function tripBtnHTML(id){
@@ -2717,7 +2724,10 @@ function openDetail(id){
     boxes[i].classList.toggle("active", boxes[i].getAttribute("data-id")===id);
 
   el("d-title").textContent = s.name;
-  el("d-loc").textContent = [s.province, s.city, KIND_LABEL[s.kind]||"其他"].filter(Boolean).join(" · ");
+  /* 直辖市的省=市，直接拼出来是「上海 · 上海 · 公园」（2026-12-12 第 144 轮）：
+     同一个词连着出现两次，读起来像没洗干净的数据。同名相邻项只留一个。 */
+  el("d-loc").textContent = [s.province, s.city, KIND_LABEL[s.kind]||"其他"]
+    .filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join(" · ");
 
   var nk=nightKey(s), dk=dogKey(s), d=driveInfo(s)||{};
   var o = s.overnight||{}, dg = s.dog||{};
@@ -2979,7 +2989,7 @@ function bind(){
     var v = parseFloat(e.target.value);
     /* 拉到最右 = 不限（默认状态）；中间任一档才是真在按车程筛 */
     STATE.hours = (v >= parseFloat(el("range").max)) ? null : v;
-    el("range-out").textContent = STATE.hours == null ? "不限" : STATE.hours.toFixed(1) + "h";
+    el("range-out").textContent = hmShort(STATE.hours);
     PLAN.dirty = true;
     render();
   });
@@ -3148,7 +3158,7 @@ function bind(){
     if(fx){
       STATE.hours = parseFloat(fx.getAttribute("data-fix-hours"));
       var rg = el("range"); if(rg) rg.value = String(STATE.hours);
-      el("range-out").textContent = STATE.hours == null ? "不限" : STATE.hours.toFixed(1) + "h";
+      el("range-out").textContent = hmShort(STATE.hours);
       PLAN.dirty = true; render(); return;
     }
     /* 三层分流：行程按钮 → 来源链接 → 卡片本体。
@@ -3465,7 +3475,7 @@ function paintFilterControls(){
   var rg = el("range");
   if(rg) rg.value = STATE.hours == null ? "13" : String(STATE.hours);
   var ro = el("range-out");
-  if(ro) ro.textContent = STATE.hours == null ? "不限" : Number(STATE.hours).toFixed(1) + "h";
+  if(ro) ro.textContent = hmShort(STATE.hours);
 }
 function inTrip(id){ return STATE.trip.indexOf(id) >= 0; }
 function toggleTrip(id){
@@ -4493,7 +4503,7 @@ function renderAnchor(){
   el("a-title").textContent = "以 " + c.name + " 为中心";
   var dh = spotH(c);
   el("a-loc").textContent = [c.city || c.province,
-    (dh != null ? "从上海 " + dh.toFixed(1) + "h" : null),
+    (dh != null ? "从上海 " + hm(dh) : null),
     "周边 " + ATRIP_RADIUS_KM + " km"].filter(Boolean).join(" · ");
   if(!t){ el("a-body").innerHTML = '<div class="sec">这个点没有坐标，排不了。</div>'; return; }
 
@@ -6587,4 +6597,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1056 -->
+<!-- rebuild-trigger 20261212T1224 -->
