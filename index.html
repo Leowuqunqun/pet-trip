@@ -2778,7 +2778,7 @@ function openDetail(id){
           '</div>' +
           '<div class="sec" style="margin-top:6px"><button class="beenbtn' +
           (inBeen(s.id) ? ' on' : '') + '" data-been="' + esc(s.id) + '">' +
-          (inBeen(s.id) ? '✓ 去过了 · 不再推荐' : '标记为去过（之后不再推荐）') + '</button></div>';
+          (inBeen(s.id) ? '✓ 去过了 · 再点一下撤销' : '标记为去过（之后不再推荐）') + '</button></div>';
 
   /* 溪谷安全（2026-12-13 第 161 轮）：卡片层面第 160 轮已经会提醒"雨天别下河床"，
      但人是从单点页决定"要不要去"的，点开一个溯溪点却只字不提涨水，前面那句就白说了。
@@ -3249,7 +3249,7 @@ function bind(){
       /* 就地换标签，不重开详情：重开会把用户刚滚到的位置甩回顶部 */
       var on = inBeen(bid);
       bb.classList.toggle("on", on);
-      bb.textContent = on ? "✓ 去过了 · 不再推荐" : "标记为去过（之后不再推荐）";
+      bb.textContent = on ? "✓ 去过了 · 再点一下撤销" : "标记为去过（之后不再推荐）";
       toast(on ? "记下了：去过的地方不再占用推荐位" : "已从「去过」里移除");
       return;
     }
@@ -6695,4 +6695,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0121 -->
+<!-- rebuild-trigger 20261213T0222 -->
