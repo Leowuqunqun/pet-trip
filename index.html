@@ -777,6 +777,17 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .plan-note[open] summary::after{content:"收起 ⌄"}
 .plan-note .pn-body{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 /* 卡片组：桌面并排（等高三列），手机横滑（下一张露一角，提示"还有别的选项"） */
+.day-trip{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:0 0 14px}
+.day-trip .dt-t{font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:8px}
+.day-trip .dt-t i{font-style:normal;font-weight:400;font-size:11px;color:var(--ink-3);margin-left:6px}
+.day-trip .dt-r{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}
+.day-trip .dt-r:first-of-type{border-top:0}
+.day-trip .dt-n{flex:1;text-align:left;background:none;border:0;padding:0;font:inherit;font-size:14px;
+  color:var(--ink);cursor:pointer;font-weight:600}
+.day-trip .dt-h{font-size:12px;color:var(--ink-3);flex:none}
+.day-trip .dt-b{flex:none;font:inherit;font-size:12px;border:1px solid var(--brand);color:var(--brand);
+  background:var(--brand-soft);border-radius:999px;padding:0 10px;min-height:30px;cursor:pointer}
+.day-trip .dt-note{font-size:11px;color:var(--ink-3);margin-top:8px;line-height:1.6}
 .plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:stretch}
 .plan-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:15px;
   margin-bottom:0;box-shadow:var(--sh-1);display:flex;flex-direction:column;min-width:0}
@@ -3171,8 +3182,26 @@ function bind(){
     if(el("range-out")) el("range-out").textContent = hmShort(STATE.hours);
     PLAN.dirty = true; render();
   }
+  /* 「今天就走」那三行也在推荐页里（2026-12-13 第 165 轮）。行内的点名要能开详情、
+     「＋ 行程」要真加进去——`[data-trip]` 的处理器只挂在列表和详情上，
+     所以第一版这两颗按钮点下去都是死的。 */
+  function onDayTrip(e){
+    var tb = e.target.closest(".day-trip [data-trip]");
+    if(tb){
+      e.preventDefault();
+      var id = tb.getAttribute("data-trip");
+      toggleTrip(id);
+      var now = inTrip(id);
+      tb.textContent = now ? "✓ 已加入" : "＋ 行程";
+      return;
+    }
+    var nb = e.target.closest(".day-trip [data-id]");
+    if(nb){ e.preventDefault(); openDetail(nb.getAttribute("data-id")); return; }
+  }
   if(el("plan-body")) el("plan-body").addEventListener("click", onFixHours);
   if(el("home-body")) el("home-body").addEventListener("click", onFixHours);
+  if(el("plan-body")) el("plan-body").addEventListener("click", onDayTrip);
+  if(el("home-body")) el("home-body").addEventListener("click", onDayTrip);
   el("list").addEventListener("click", function(e){
     /* 「再看一批」：把后面 120 个接上去，不动当前卡片（不然滚动位置全丢） */
     var more = e.target.closest("[data-more]");
@@ -5584,6 +5613,68 @@ function sceneBarHTML(){
 
 /* 同一份内容要出现在两个地方：桌面的弹层、手机的首屏。
    所以先算成字符串，再分别塞进去，避免两套逻辑各说各话。 */
+/* 周末已经在过时的「今天就走」（2026-12-13 第 165 轮）
+   第 164 轮只做到"给一颗筛 2 小时的按钮"，可人真正要的是一条**能今天走的路线**，
+   不是一份筛过的清单。这里直接挑：2 小时车程内、没去过、犬政策不是禁入、有实拍，
+   取车程最短的那个当锚点，再收它 35 公里内的两个邻居——凑成一条当天来回的三站线。
+   为什么敢这么排：当天来回的约束是**总时长**，锚点车程最短意味着留出的游玩时间最长。 */
+function dayTripPick(){
+  var all = (DATA && DATA.spots) || [], cand = [], i, s, h;
+  for(i=0;i<all.length;i++){
+    s = all[i];
+    if(!spotCoord(s)) continue;
+    if(s.dog_tier === "veto") continue;
+    if(s.dog && s.dog.policy === "forbidden") continue;
+    if(inBeen(s.id)) continue;
+    h = spotH(s);
+    if(!(h > 0 && h <= 2)) continue;
+    if(!(s.photos || []).length) continue;
+    cand.push(s);
+  }
+  /* 排序：先看"像不像一次出门"，再看车程。
+     只按车程最短排，永远是家门口那三个体育公园——天天路过的地方不需要推荐。
+     出门感来自玩法场景（玩水/山野徒步/露营/古村古镇），草坪遛弯不算。 */
+  var OUTING = ["玩水","溯溪","山野徒步","露营","古村古镇","人文古迹"];
+  function outingScore(s){
+    var sc = s.scenes || [], n = 0;
+    for(var j=0;j<sc.length;j++) if(OUTING.indexOf(sc[j]) >= 0) n++;
+    return n;
+  }
+  cand.sort(function(a,b){
+    var oa = outingScore(a), ob = outingScore(b);
+    if(oa !== ob) return ob - oa;
+    var ha = spotH(a), hb = spotH(b);
+    if(Math.abs(ha-hb) > 0.2) return ha-hb;
+    return (b.pop||0) - (a.pop||0);
+  });
+  if(!cand.length) return [];
+  var base = cand[0], baseC = spotCoord(base), out = [base];
+  for(i=1;i<cand.length && out.length<3;i++){
+    var c = spotCoord(cand[i]);
+    if(!c) continue;
+    if(haversineKm(baseC, c) <= 35) out.push(cand[i]);
+  }
+  return out;
+}
+
+function dayTripHTML(){
+  var n = new Date(), wd = n.getDay(), hr = n.getHours();
+  var live = (wd === 6) || (wd === 0 && hr < 16);
+  if(!live) return "";
+  var picks = dayTripPick();
+  if(picks.length < 2) return "";
+  return '<div class="day-trip">' +
+    '<div class="dt-t">今天就走 · 当天来回 <i>2 小时车程内、没去过、犬政策不是禁入</i></div>' +
+    picks.map(function(sp){
+      var h = spotH(sp);
+      return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) + '</button>' +
+        '<span class="dt-h">车程 ' + hmShort(h) + '</span>' +
+        '<button class="dt-b" data-trip="' + esc(sp.id) + '">＋ 行程</button></div>';
+    }).join("") +
+    '<div class="dt-note">16:00 前要到家，按这个顺序玩刚好；出发前打个电话确认今天开不开门。</div>' +
+    '</div>';
+}
+
 function planBodyHTML(){
   if(PLAN.state==="loading" && !PLAN.plans.length)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">正在取天气、算路线…</div>';
@@ -5718,7 +5809,7 @@ function planBodyHTML(){
       '</div></details>';
 
   /* 顶部已经统一说过"这周不建议出发"时，卡片里就不再重复同一句话 */
-  return weekBarHTML() + sceneBarHTML() + busy + head +
+  return weekBarHTML() + sceneBarHTML() + busy + head + dayTripHTML() +
     /* 三条路线是**互相比较的选项**，不是一篇流水账——所以并排成一组卡片，
        手机横着划、桌面铺成一排（owner 2026-11-27：「把不同选项的当做卡片组来展示」）。 */
     '<div class="plan-cards">' +
@@ -6711,4 +6802,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0311 -->
+<!-- rebuild-trigger 20261213T0410 -->
