@@ -1353,7 +1353,10 @@ window.__imgFail = function(img){
   var fig = img.parentNode.querySelector("figcaption");
   if(fig && !fig.dataset.warn){
     fig.dataset.warn = "1";
-    fig.innerHTML += ' · <span style="color:var(--ink-3)">图未加载</span>';
+    /* 「图未加载」对两种原因一视同仁（2026-12-12 第 156 轮）：外链图（高德那批）没进离线缓存，
+       山里没信号时点开只剩破图，人以为是页面坏了。没网就明说"没网"，别让人去查别的原因。 */
+    var why = (navigator.onLine === false) ? "没网，这张图没存到本地" : "图未加载";
+    fig.innerHTML += ' · <span style="color:var(--ink-3)">' + why + '</span>';
   }
 };
 
@@ -6635,4 +6638,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1853 -->
+<!-- rebuild-trigger 20261212T1946 -->
