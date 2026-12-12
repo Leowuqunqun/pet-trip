@@ -356,6 +356,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .card-facts .fact + .fact::before{content:"·";margin:0 7px;color:var(--ink-3)}
 /* 劝阻和属性不能长一样（第 141 轮）：排第一、加重、rose 色，扫一眼就知道先读它 */
 .card-facts .fact.warn{color:var(--rose);font-weight:700}
+.as-w .as-warn{color:var(--rose);font-weight:700}
 .card-anchor{
   display:inline-flex;align-items:center;gap:3px;margin-top:6px;padding:4px 9px;
   border-radius:999px;border:1px solid var(--brand-soft);background:transparent;
@@ -4484,16 +4485,16 @@ function compassOf(brg){
 var ATRIP = { centerId:null, days:2, season:null };   // season=null → 按当月
 function ATTRIP_SEASON(){ return ATRIP.season || seasonOf(new Date()); }
 
+/* 返回 HTML 片段（调用方用 innerHTML 插入）：2026-12-12 第 148 轮。
+   卡片那边第 141 轮已经把「冬季不建议来」挪到行首并标红，这里（以某点为中心的行程）
+   还是灰字排在第三位——同一件事，同一份数据，两处说法不一。 */
 function atripWhy(x, season){
-  var bits = [];
-  var t = seasonTier(x.s, season);
-  if(t === 3) bits.push(season + "季最佳");
-  else if(t === 2) bits.push(season + "季适合");
-  else if(t === 1) bits.push(season + "季将就");
-  else bits.push(season + "季不建议");
   var p = popOf(x.s);
-  if(p && p.notes) bits.push("笔记 " + p.notes + " 条");
-  return bits.join(" · ");
+  var tail = (p && p.notes) ? " · 笔记 " + p.notes + " 条" : "";
+  var t = seasonTier(x.s, season);
+  if(t === 0) return '<b class="as-warn">' + esc(season + "季不建议") + '</b>' + esc(tail);
+  var w = t === 3 ? "最佳" : (t === 2 ? "适合" : "将就");
+  return esc(season + "季" + w) + esc(tail);
 }
 
 function renderAnchor(){
@@ -4502,8 +4503,15 @@ function renderAnchor(){
   var t = buildAnchorTrip(c, ATRIP.days, season);
   el("a-title").textContent = "以 " + c.name + " 为中心";
   var dh = spotH(c);
-  el("a-loc").textContent = [c.city || c.province,
-    (dh != null ? "从上海 " + hm(dh) : null),
+  /* 城市名和出发点同名时只写一次（2026-12-12 第 148 轮）：
+     原来是「上海 · 从上海 26 分钟 · 周边 45 km」，同一个词连着出现两次。 */
+  /* 「上海人民广场」在标题栏里显示成「上海」（同 2098 行的 shortName），
+     这里也按短的比，否则「上海 · 距上海人民广场 26 分钟」还是同一个词出现两次。 */
+  var originName = (typeof ORIGIN !== "undefined" && ORIGIN && ORIGIN.name) ? ORIGIN.name : "出发点";
+  originName = originName.replace("人民广场", "");
+  var sameCity = c.city && c.city === originName;
+  el("a-loc").textContent = [sameCity ? null : (c.city || c.province),
+    (dh != null ? "距" + originName + " " + hm(dh) : null),
     "周边 " + ATRIP_RADIUS_KM + " km"].filter(Boolean).join(" · ");
   if(!t){ el("a-body").innerHTML = '<div class="sec">这个点没有坐标，排不了。</div>'; return; }
 
@@ -4544,7 +4552,7 @@ function renderAnchor(){
          + '<div class="as-n">' + esc(x.s.name) + (x.center ? '<span class="as-tag">大本营</span>' : '') + '</div>'
          + '<div class="as-m">' + [ (KIND_LABEL[x.s.kind] || "其他"),
               (x.km ? "直线 " + x.km.toFixed(1) + " km" : null) ].filter(Boolean).join(" · ") + '</div>'
-         + '<div class="as-w">' + esc(atripWhy(x, season)) + '</div>'
+         + '<div class="as-w">' + atripWhy(x, season) + '</div>'
          + '</div>';
     });
     if(d.sleep){
@@ -6604,4 +6612,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1248 -->
+<!-- rebuild-trigger 20261212T1301 -->
