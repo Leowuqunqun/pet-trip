@@ -936,6 +936,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   .home-sub{font-size:12.5px;color:var(--ink-3)}
   /* 2026-12-09 实测：这个按钮在 390px 宽下被 flex 挤成 44×94，"重查天气"竖着排三行。
      它右边本来就该站住，不该参与缩放。 */
+  .home-refresh[disabled],#plan-refresh[disabled]{opacity:.55}
   .home-refresh{flex:none;margin-left:auto;font:inherit;font-size:12px;font-weight:600;
     color:var(--brand-2);background:var(--brand-soft);border:1px solid var(--line-2);
     border-radius:999px;padding:8px 12px;cursor:pointer}
@@ -5704,10 +5705,23 @@ function weekendUsableCount(){
   return {usable: usable, dogless: dogless};
 }
 
+/* 「重查天气」点下去原来**没有任何反馈**（2026-12-12 第 152 轮）：点了之后
+   请求确实发了，但按钮文字不变、页面不动，人只能猜它有没有生效。
+   状态只有一个真相源 PLAN.state，按钮跟着它走。 */
+function syncRefreshBtn(){
+  var busy = PLAN.state === "loading";
+  [el("home-refresh"), el("plan-refresh")].forEach(function(b){
+    if(!b) return;
+    b.textContent = busy ? "查询中…" : "重查天气";
+    b.disabled = busy;
+  });
+}
+
 function renderPlan(){
   var html = planBodyHTML();
   paintPlanBox(el("plan-body"), html);
   paintPlanBox(el("home-body"), html);
+  syncRefreshBtn();
 
   var w = PLAN.window || {};
   var line = (w.fri ? (md(w.fri)+"–"+md(w.sun)+" · ") : "") +
@@ -6618,4 +6632,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1415 -->
+<!-- rebuild-trigger 20261212T1608 -->
