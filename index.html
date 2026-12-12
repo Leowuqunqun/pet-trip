@@ -2768,6 +2768,16 @@ function openDetail(id){
           (inBeen(s.id) ? ' on' : '') + '" data-been="' + esc(s.id) + '">' +
           (inBeen(s.id) ? '✓ 去过了 · 不再推荐' : '标记为去过（之后不再推荐）') + '</button></div>';
 
+  /* 溪谷安全（2026-12-13 第 161 轮）：卡片层面第 160 轮已经会提醒"雨天别下河床"，
+     但人是从单点页决定"要不要去"的，点开一个溯溪点却只字不提涨水，前面那句就白说了。
+     这里不依赖天气（详情页没有该点的天气），说的是任何时候都成立的那句。 */
+  if((s.scenes || []).indexOf("溯溪") >= 0){
+    html += '<div class="sec" style="margin-top:6px"><div class="panel" style="border-left:3px solid var(--rose)">' +
+      '<div class="kv"><div class="k">溪谷安全</div><div class="v">' +
+      '这处是<b>溪谷/溯溪</b>：<b>雨天涨水比预报快</b>，别下到河床；雨后一两天水还没退，也不要去。' +
+      '出发前看一眼当天降水。</div></div></div></div>';
+  }
+
   /* 照片：先看图，再看结论——"长啥样"比指标更直觉 */
   if(s.photos && s.photos.length){
     html += '<div class="sec" style="margin-top:4px"><div class="gallery">' +
@@ -6653,4 +6663,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T2328 -->
+<!-- rebuild-trigger 20261213T0029 -->
