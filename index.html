@@ -5349,9 +5349,24 @@ function planCardHTML(p, idx, quiet){
         (p.now.precipitation>0 ? ' · 正在下 '+p.now.precipitation+'mm' : '')+
         '<i>Open-Meteo '+esc(String(p.now.time||"").slice(11,16))+' 实测</i></div>';
     }
+    /* 溪谷涨水（2026-12-12 第 160 轮）：这条线的站点里有「溯溪」或「玩水」，
+       而周末降雨概率过半时，河床与溪谷是最不该待的地方——山洪来得比预报快。
+       数据库里没有任何一条关于涨水的提醒，这里补一句，只在真的有水点时出现。 */
+    /* stops 的元素是 {s: 点, day: n}，不是点本身——2026-12-12 第一版写成 st.scenes，
+       于是这条永远不触发：条件是 undefined.indexOf，静默为假，页面照常出结果。
+       教训记在这里：新增判断时先确认对象形状，否则"没报错"会被当成"没问题"。 */
+    var _wade = (p.stops||[]).some(function(st){
+      var sc = (st && st.s && st.s.scenes) || [];
+      return sc.indexOf("溯溪") >= 0 || sc.indexOf("玩水") >= 0;
+    });
+    var _mx = Math.max(p.wSat ? (p.wSat.pop||0) : 0, p.wSun ? (p.wSun.pop||0) : 0);
+    var wadeHTML = (_wade && _mx >= 50)
+      ? '<div class="plan-warn" style="margin-top:8px">这条线有<b>溪谷/玩水点</b>：周末降水最高 ' +
+        Math.round(_mx) + '%，<b>雨天溪谷涨水快</b> —— 别下到河床，雨后一两天也别去。</div>'
+      : '';
     weather = nowHTML + '<div class="plan-week">' +
         wdayHTML(p.wFri, "周五夜") + wdayHTML(p.wSat, "周六") + wdayHTML(p.wSun, "周日") +
-      '</div>' +
+      '</div>' + wadeHTML +
       (bad && !quiet ? '<div class="plan-warn">这周末的天气不适合出门（上面对比着看）。硬要去就带好雨具，营地注意积水。</div>' : '');
   } else {
     /* 离线时别甩 HTTP 码：山里没信号是常态，人要知道的是"该干什么"（2026-11-25）。 */
@@ -6638,4 +6653,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T2232 -->
+<!-- rebuild-trigger 20261212T2328 -->
