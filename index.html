@@ -3159,6 +3159,20 @@ function bind(){
 
   el("filters").addEventListener("click", onChipClick);
   el("fpanel").addEventListener("click", onChipClick);
+  /* 推荐页上的「只看 2 小时内」（2026-12-13 第 164 轮）：`[data-fix-hours]` 的处理器
+     原来只挂在 #list 上，于是同一颗按钮放进推荐页的提示里，点下去毫无反应。
+     第一版偷懒把整个 onChipClick 挂上去——它会把推荐卡当成筛选 chip 解析，
+     一次点击把列表筛成 0 个点（range 还是"不限"）。这里只认 [data-fix-hours] 一个东西。 */
+  function onFixHours(e){
+    var fx = e.target.closest("[data-fix-hours]");
+    if(!fx) return;
+    STATE.hours = parseFloat(fx.getAttribute("data-fix-hours"));
+    var rg = el("range"); if(rg) rg.value = String(STATE.hours);
+    if(el("range-out")) el("range-out").textContent = hmShort(STATE.hours);
+    PLAN.dirty = true; render();
+  }
+  if(el("plan-body")) el("plan-body").addEventListener("click", onFixHours);
+  if(el("home-body")) el("home-body").addEventListener("click", onFixHours);
   el("list").addEventListener("click", function(e){
     /* 「再看一批」：把后面 120 个接上去，不动当前卡片（不然滚动位置全丢） */
     var more = e.target.closest("[data-more]");
@@ -5618,10 +5632,12 @@ function planBodyHTML(){
              '现在正好安排下一趟——订房间、看天气都还来得及。';
     } else if(_n.getDay() === 0){
       _msg = '今天是周日，<b>这周末只剩今天</b>：下面这些是<b>下一个</b>周末的路线。' +
-             '想今天就走，只能当天来回、把车程压到 2 小时内（16:00 前到家）。';
+             '想今天就走，只能当天来回、把车程压到 2 小时内（16:00 前到家）。' +
+             ' <button class="chip" data-fix-hours="2">只看 2 小时内</button>';
     } else {
       _msg = '今天是周六，<b>这周末已经在过</b>：下面这些是<b>下一个</b>周末的路线。' +
-             '想今天明天就走，把车程压到 2 小时内、当天来回更现实（周日 16:00 前到家）。';
+             '想今天明天就走，把车程压到 2 小时内、当天来回更现实（周日 16:00 前到家）。' +
+             ' <button class="chip" data-fix-hours="2">只看 2 小时内</button>';
     }
     underwayTip = '<div class="plan-warn" style="margin-bottom:12px">' + _msg + '</div>';
   }
@@ -6695,4 +6711,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0222 -->
+<!-- rebuild-trigger 20261213T0311 -->
