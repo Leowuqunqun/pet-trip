@@ -5204,7 +5204,8 @@ function icsForPlan(idx){
                "窗口：周五 18:00 从上海出发，周日 16:00 收工",
                pl.kind === "两晚三天" ? "两晚三天，需要订住的地方" : "当天来回，不用带帐篷" ];
   if(pl.gate) desc.push("注意：" +
-    ((typeof PLAN !== "undefined" && (PLAN.weekOffset||0) > 0) ? weekLabel() + "天气" : "这周天气") +
+    ((typeof PLAN !== "undefined" && ((PLAN.weekOffset||0) > 0 || weekendUnderway()))
+      ? weekLabel() + "天气" : "这周天气") +
     "不建议去（" + pl.gate + "）");
   var lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pet-trip//dogcamp//CN",
@@ -5309,7 +5310,9 @@ function planCardHTML(p, idx, quiet){
   /* 候选全被闸门挡住时不能给空页面，就把它们放回来——但必须**每条都带上撤下的原因**，
      否则用户看到的是"推荐"，实际是"顶着一场大雨硬推给你"（2026-11-27）。 */
   var gateHTML = p.gate
-    ? '<div class="plan-warn">这周<b>不建议</b>去：' + esc(p.gate) +
+    ? '<div class="plan-warn">' +
+      ((PLAN.weekOffset||0) > 0 || weekendUnderway() ? weekLabel() : '这周') +
+      '<b>不建议</b>去：' + esc(p.gate) +
       (PLAN.gateAll ? '。候选全被天气挡住，这条仅当备选。' : '。天气没过闸，这条只作备选。') + '</div>' : '';;
 
   var weather;
@@ -5569,12 +5572,12 @@ function planBodyHTML(){
           weekLabel() + '不建议出发：' + bits.join('；') + '。' +
           '<br>下面几条是硬留下来的，<b>真要去请自己再看一眼预报</b>。' +
           '<div style="margin-top:8px"><button class="chip" data-week-next="1">' +
-            ((PLAN.weekOffset||0) > 0 ? '再往后一个周末的天气 ›' : '看下周末的天气 ›') +
+            (((PLAN.weekOffset||0) > 0 || weekendUnderway()) ? '再往后一个周末的天气 ›' : '看下周末的天气 ›') +
             '</button></div>';
         if(gated.length){
           html += '<details class="plan-gated" style="margin-top:8px">' +
             '<summary style="cursor:pointer;font-size:12px;color:var(--ink-3)">' +
-            ((PLAN.weekOffset||0) > 0 ? '这段时间撤下来 ' : '这周撤下来 ') + gated.length +
+            (((PLAN.weekOffset||0) > 0 || weekendUnderway()) ? '这段时间撤下来 ' : '这周撤下来 ') + gated.length +
             ' 个片区（天气没过闸）· 展开看清单</summary>' +
             '<div style="margin-top:6px">' +
             gated.map(function(g){ return esc(g.name) + '（' + esc(g.gate) + '）'; }).join('、') +
@@ -5849,8 +5852,12 @@ function planStale(){ return PLAN.dirty || PLAN.state!=="done" || planAgeMs() > 
    同一屏里还有一块写"今天是周六，这周末已经在过"，两块红字各说各的"这周末"。 */
 function weekLabel(){
   var w = PLAN.window || {};
-  /* 日期后面留个空格：拼出来是「12/25–12/27 不建议出发」，不写「12/25–12/27不建议出发」 */
-  if((PLAN.weekOffset||0) > 0 && w.fri && w.sun) return md(w.fri) + "–" + md(w.sun) + " ";
+  /* 日期后面留个空格：拼出来是「12/25–12/27 不建议出发」，不写「12/25–12/27不建议出发」。
+     2026-12-12 第 147 轮补漏：**今天就是周六/周日时，off=0 指的已经是下个周末**——
+     这时按钮文字写「下周末 12/18–20」，横幅却还说「这周末不建议出发」。
+     判断依据是"这一周是否已经在过"，不是偏移量。 */
+  if(((PLAN.weekOffset||0) > 0 || weekendUnderway()) && w.fri && w.sun)
+    return md(w.fri) + "–" + md(w.sun) + " ";
   return "这周末";
 }
 
@@ -6597,4 +6604,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1224 -->
+<!-- rebuild-trigger 20261212T1248 -->
