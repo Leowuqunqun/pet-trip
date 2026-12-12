@@ -2770,6 +2770,10 @@ function openDetail(id){
     html += '<div class="sec" style="margin-top:4px"><div class="gallery">' +
       s.photos.map(function(p){
         var isXhs = p.src === "小红书";
+        /* 非小红书图原来一律只写「实拍」，看上去和笔记实拍同等可信（2026-12-12 第 155 轮）。
+           外链图大多来自高德 POI 的 UGC 图，写明来源，人才知道该拿它当"参考"还是"证据"。 */
+        var tag = isXhs ? "小红书实拍"
+                : (/autonavi|aos-cdn|amap/.test(p.url || "") ? "高德实拍" : "实拍");
         var line = isXhs
           ? '<b>@'+esc(p.author || "小红书作者")+'</b>' +
             (p.title ? ' · '+esc(p.title.slice(0, 16)) : '')
@@ -2777,8 +2781,7 @@ function openDetail(id){
         return '<figure>' +
                '<img src="'+esc(p.url)+'" alt="'+esc(s.name)+'" loading="lazy" ' +
                'referrerpolicy="no-referrer" onerror="__imgFail(this)">' +
-               '<span class="src-tag'+(isXhs ? " xhs" : "")+'">' +
-                 (isXhs ? "小红书实拍" : "实拍") + '</span>' +
+               '<span class="src-tag'+(isXhs ? " xhs" : "")+'">' + tag + '</span>' +
                '<figcaption>'+line+'</figcaption></figure>';
       }).join("") + '</div></div>';
   } else {
@@ -6632,4 +6635,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261212T1800 -->
+<!-- rebuild-trigger 20261212T1853 -->
