@@ -817,6 +817,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:stretch}
 .plan-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:15px;
   margin-bottom:0;box-shadow:var(--sh-1);display:flex;flex-direction:column;min-width:0}
+.plan-area .plan-more{margin-left:6px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--brand);font:inherit;font-size:12px;cursor:pointer}
 .plan-card .plan-acts{margin-top:auto}
 .plan-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .plan-head h4{margin:0;font-size:15px}
@@ -3395,6 +3397,25 @@ function bind(){
     el("detail").classList.remove("open");
     history.replaceState(null, "", location.pathname + location.search);
   });
+  /* 推荐卡上的「这一带还有 N 个」：点它就相当于在搜索框里敲了这个市名（2026-12-13 第 178 轮）。
+     不新开一个面板——搜索框本来就是这个页面唯一"缩小范围"的入口，多一个入口等于两套口径。 */
+  document.addEventListener("click", function(e){
+    var pm = e.target && e.target.closest && e.target.closest("[data-planmore]");
+    if(!pm) return;
+    e.preventDefault();
+    var city = pm.getAttribute("data-planmore") || "";
+    STATE.q = city;
+    var qi = el("q");
+    if(qi) qi.value = city;
+    /* 卡片同时在「本周推荐」弹层里出现，点完不关弹层，人只会看见弹层还在、
+       以为没反应——2026-12-13 第 178 轮实测就是这种感觉。 */
+    if(typeof closePlan === "function") closePlan();
+    var home = el("home-panel");
+    if(home) home.classList.remove("open");
+    setView("map");
+    render();
+    toast('已按「' + city + '」筛过了，往下翻就能看见');
+  });
   el("detail").addEventListener("click", function(e){
     var nr = e.target.closest("[data-near]");
     if(nr){ openDetail(nr.getAttribute("data-near")); return; }
@@ -5339,6 +5360,29 @@ function clockRowHTML(p){
   return '<div class="plan-line plan-arrive">' + txt + '（不堵车口径）</div>';
 }
 
+/* 这一带还有多少（2026-12-13 第 178 轮）：读完一条路线，人接着想的是"这一带还有没有别的"。
+   但一整条路线有 3 个点、分属两三个市，说"附近还有 N 个"就成了新一份列表。
+   这里的口径只有一条：**这条路线里出现最多的那个市**，库里还有几个能带狗的点。
+   数字说的是数据，不是"点进去一定能看到几张卡"——清单还要过地点车程/筛选，那两样在这儿看不见。 */
+function planAreaHTML(p){
+  var cnt = {};
+  (p.stops || []).forEach(function(st){
+    var c = st.s && st.s.city;
+    if(c) cnt[c] = (cnt[c] || 0) + 1;
+  });
+  var city = Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; })[0];
+  if(!city) return "";
+  /* 数的是"库里还有几个"，而且按搜索那套口径数（matchQuery 认上级地名，搜索框也认）——
+     用 x.city === city 数出来 40，点进去列表却是 53，同一句话两个数字（2026-12-13 修）。 */
+  /* 数的口径必须和"点下去会看到什么"一致：列表里也包含犬政策不建议的点（带警示卡），
+     所以这里不能只数能带狗的——否则卡上写 50、列表 53，同一句话两个数字（2026-12-13 修）。 */
+  var n = (DATA.spots || []).filter(function(x){
+    return matchQuery(x, city) && !inBeen(x.id);
+  }).length;
+  if(n < 3) return "";
+  return '<div class="plan-line plan-area"><b>这一带</b>' + esc(city) + '：库里还有 ' + n +
+    ' 个没去过的点 <button class="plan-more" data-planmore="' + esc(city) + '">缩小到' + esc(city) + '</button></div>';
+}
 function planStopHTML(s, leg, dayLabel){
   var p = s.__p || {why:[]};
   var meta = "单程 " + hm(spotH(s));
@@ -5744,6 +5788,7 @@ function planCardHTML(p, idx, quiet){
       (p.stops.length > 6 ? ' <span class="arw">→</span> 还有 ' + (p.stops.length - 6) + ' 个' : '') +
       '</div></summary><div class="sd-body">' +
     '<ol class="plan-stops">' + body + '</ol>' +
+    planAreaHTML(p) +
     '<div class="plan-line"><b>季节</b>现在是'+p.season+'季，'+
       (anySeason ? '上面有点位的原话提到了当季景象。' : '笔记里没有明确的季节描述，这里不硬编。')+'</div>' +
     '</div></details>' +
@@ -7093,4 +7138,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1715 -->
+<!-- rebuild-trigger 20261213T1817 -->
