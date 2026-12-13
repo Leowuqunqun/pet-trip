@@ -793,6 +793,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .day-trip .dt-h{font-size:12px;color:var(--ink-3);flex:none}
 .day-trip .dt-b{flex:none;font:inherit;font-size:12px;border:1px solid var(--brand);color:var(--brand);
   background:var(--brand-soft);border-radius:999px;padding:0 10px;min-height:30px;cursor:pointer}
+.day-trip .dt-scene{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.day-trip .dt-c{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink-2);border-radius:999px;padding:0 10px;min-height:28px;cursor:pointer}
+.day-trip .dt-c.on{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
 .day-trip .dt-acts{display:flex;gap:8px;margin-top:10px}
 .day-trip .dt-s{display:block;font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400;margin-top:2px}
 .day-trip .dt-ics{margin-top:0;font:inherit;font-size:12px;border:1px solid var(--line);
@@ -3234,6 +3238,15 @@ function bind(){
       picks.forEach(function(sp){ if(!inTrip(sp.id)){ toggleTrip(sp.id); added++; } });
       renderPlan();
       toast(added ? ("已把 " + added + " 个点加进行程") : "这三站已经在行程里了");
+      return;
+    }
+    var sc3 = e.target.closest(".day-trip [data-day-scene]");
+    if(sc3){
+      e.preventDefault();
+      var v = sc3.getAttribute("data-day-scene") || "";
+      STATE.dayScene = (STATE.dayScene === v) ? "" : v;   /* 再点一次 = 回到都行 */
+      STATE.dayAnchor = 0;
+      renderPlan();
       return;
     }
     if(e.target.closest(".day-trip [data-day-next]")){
@@ -5741,12 +5754,16 @@ function sceneBarHTML(){
    为什么敢这么排：当天来回的约束是**总时长**，锚点车程最短意味着留出的游玩时间最长。 */
 function dayTripCandidates(){
   var all = (DATA && DATA.spots) || [], cand = [], i, s, h;
+  var want = STATE.dayScene || "";
   for(i=0;i<all.length;i++){
     s = all[i];
     if(!spotCoord(s)) continue;
     if(s.dog_tier === "veto") continue;
     if(s.dog && s.dog.policy === "forbidden") continue;
     if(inBeen(s.id)) continue;
+    /* 想干嘛就先缩小范围（2026-12-13 第 172 轮）：只剩今天，却又想玩水又想看古镇，
+       让系统先挑它认为"像出门"的那一类，等于替人做了这个决定。 */
+    if(want && (s.scenes || []).indexOf(want) < 0) continue;
     h = spotH(s);
     if(!(h > 0 && h <= 2)) continue;
     if(!(s.photos || []).length) continue;
@@ -5797,6 +5814,12 @@ function dayTripHTML(){
   if(picks.length < 2) return "";
   return '<div class="day-trip">' +
     '<div class="dt-t">今天就走 · 当天来回 <i>2 小时车程内、没去过、犬政策不是禁入</i></div>' +
+    '<div class="dt-scene">' +
+      ['', '玩水', '山野徒步', '古村古镇', '露营'].map(function(k){
+        return '<button class="dt-c' + ((STATE.dayScene || '') === k ? ' on' : '') +
+          '" data-day-scene="' + k + '">' + (k || '都行') + '</button>';
+      }).join('') +
+    '</div>' +
     picks.map(function(sp){
       var h = spotH(sp);
       var sc = (sp.scenes || []).filter(function(x){ return x.indexOf("遛弯") < 0; }).slice(0, 2).join(" · ");
@@ -6948,4 +6971,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1144 -->
+<!-- rebuild-trigger 20261213T1240 -->
