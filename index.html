@@ -3765,9 +3765,22 @@ function fallbackCopy(t){
   try{ document.execCommand("copy"); }catch(e){}
   document.body.removeChild(ta);
 }
+/* 分钟 → 钟点。tripText 与行程面板都讲"几点到/几点回"，两边必须是同一种写法
+   （2026-12-14 第 187 轮；面板里原来有一份局部实现，这里提到外面共用）。 */
+function hhmmStr(m){
+  m = Math.round(((m % 1440) + 1440) % 1440);
+  return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2);
+}
 function tripText(){
   var __t = activeTrip();
   var lines = [(__t ? __t.name + " · " : "") + STATE.trip.length + " 个点"];
+  /* 分享出去的这段话，最该带的是"几点出发、几点必须回"——收到的人八成要一起定时间。
+     只在第一个点有车程数据时才说，说不准就不说（2026-12-14 第 187 轮）。 */
+  var __d1 = STATE.trip.length ? driveInfo(findSpot(STATE.trip[0])) : null;
+  if(__d1 && __d1.hours_oneway){
+    lines.push("周五 18:00 出发，约 " + hhmmStr((18 + __d1.hours_oneway) * 60) + " 到第一站；" +
+               "周日 " + hhmmStr((16 - __d1.hours_oneway) * 60) + " 前就得往回开（16:00 到家）");
+  }
   STATE.trip.forEach(function(id, i){
     var s = findSpot(id); if(!s) return;
     var f = (s.overnight || {}).facilities || {};
@@ -7211,4 +7224,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T0027 -->
+<!-- rebuild-trigger 20261214T0459 -->
