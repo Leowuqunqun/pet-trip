@@ -5806,12 +5806,56 @@ function dayTripPick(){
   return out;
 }
 
+/* 今天的到达钟点（2026-12-13 第 173 轮）：行里只写"车程 1 小时 15 分"，人还得自己加。
+   一条当天来回真该回答的是"现在走，几点到、几点往回开"。停留按 90 分钟一站算，
+   站间车程用直线里程（STRAIGHT_H_PER_KM）——所以一律写"约"，不作准点承诺。 */
+var DT_TIMES = [], DT_FEASIBLE = 0, DT_NOTE = "";
+function dayTripTimes(picks){
+  DT_TIMES = [];
+  var now = new Date();
+  var start = now.getHours() * 60 + now.getMinutes() + 15;   /* 收拾东西出门的 15 分钟 */
+  var t = start, prev = null;
+  function clockHM(m){
+    m = Math.round(((m % 1440) + 1440) % 1440);
+    return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2);
+  }
+  DT_FEASIBLE = 0;
+  picks.forEach(function(sp, i){
+    var c = spotCoord(sp);
+    t += (i === 0) ? Math.round(spotH(sp) * 60)                       /* 家 → 首站 */
+      : Math.max(20, Math.round(havKm(prev, c) * STRAIGHT_H_PER_KM * 60)) + 90;
+    DT_TIMES.push(clockHM(t));
+    /* 这一站"玩 90 分钟 + 开回家"能不能赶在 16:00 前——赶不上的站不该再往上排。
+       （首站也一样要过这一关，但它要 90 分钟停留，所以从到达时刻往后算。） */
+    var playedOut = i === 0 ? t : t + 90;
+    var homeBy = playedOut + Math.round(spotH(sp) * 60);
+    if(homeBy <= 16 * 60) DT_FEASIBLE = i + 1;
+    prev = c || prev;
+  });
+  var last = picks[Math.max(0, DT_FEASIBLE - 1)];
+  var backH = last ? spotH(last) : 0;
+  DT_NOTE = DT_FEASIBLE > 0
+    ? ('现在出发，按这个顺序玩；最后从「' + (last ? last.name : '') + '」往回开，车程 ' + hm(backH) +
+       '，16:00 前能到家。')
+    : ('现在 ' + clockHM(start) + ' 出门，赶到第一站再往回开已经过 16:00 了——今天不如就近找个地方遛狗。');
+  return DT_TIMES;
+}
+
 function dayTripHTML(){
   var n = new Date(), wd = n.getDay(), hr = n.getHours();
   var live = (wd === 6) || (wd === 0 && hr < 16);
   if(!live) return "";
   var picks = dayTripPick();
   if(picks.length < 2) return "";
+  dayTripTimes(picks);
+  /* 一站都赶不上就别再列了（2026-12-13 第 173 轮）：下午两点出门，15:30 才到，
+     玩一会儿再开 1 小时 15 分回家必然过 16:00。列出来是骗人，说清楚才是有用。 */
+  if(DT_FEASIBLE === 0){
+    return '<div class="day-trip"><div class="dt-t">今天就走 · 当天来回 ' +
+      '<i>2 小时车程内、没去过、犬政策不是禁入</i></div>' +
+      '<div class="dt-note">' + esc(DT_NOTE) + '</div></div>';
+  }
+  picks = picks.slice(0, DT_FEASIBLE);
   return '<div class="day-trip">' +
     '<div class="dt-t">今天就走 · 当天来回 <i>2 小时车程内、没去过、犬政策不是禁入</i></div>' +
     '<div class="dt-scene">' +
@@ -5820,16 +5864,17 @@ function dayTripHTML(){
           '" data-day-scene="' + k + '">' + (k || '都行') + '</button>';
       }).join('') +
     '</div>' +
-    picks.map(function(sp){
-      var h = spotH(sp);
-      var sc = (sp.scenes || []).filter(function(x){ return x.indexOf("遛弯") < 0; }).slice(0, 2).join(" · ");
-      return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) +
-        (sc ? '<i class="dt-s">' + esc(sc) + '</i>' : '') + '</button>' +
-        '<span class="dt-h">车程 ' + hm(h) + '</span>' +
-        '<button class="dt-b' + (inTrip(sp.id) ? ' on' : '') + '" data-trip="' + esc(sp.id) + '">' +
+    picks.map(function(sp, i){
+        var h = spotH(sp);
+        var sc = (sp.scenes || []).filter(function(x){ return x.indexOf("遛弯") < 0; }).slice(0, 2).join(" · ");
+        return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) +
+          (sc ? '<i class="dt-s">' + esc(sc) + '</i>' : '') + '</button>' +
+          '<span class="dt-h">车程 ' + hm(h) +
+            (DT_TIMES[i] ? ' · 约 ' + DT_TIMES[i] + ' 到' : '') + '</span>' +
+          '<button class="dt-b' + (inTrip(sp.id) ? ' on' : '') + '" data-trip="' + esc(sp.id) + '">' +
           (inTrip(sp.id) ? '✓ 已加入' : '＋ 行程') + '</button></div>';
     }).join("") +
-    '<div class="dt-note">16:00 前要到家，按这个顺序玩刚好；出发前打个电话确认今天开不开门。</div>' +
+    '<div class="dt-note" id="dt-note-line">' + esc(DT_NOTE) + '出发前打个电话确认今天开不开门。</div>' +
     '<div class="dt-acts">' +
       '<button class="dt-ics" data-day-ics="1">加进日历</button>' +
       '<button class="dt-ics" data-day-next="1">换一批</button>' +
@@ -6971,4 +7016,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1240 -->
+<!-- rebuild-trigger 20261213T1336 -->
