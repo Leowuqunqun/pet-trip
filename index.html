@@ -817,6 +817,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:stretch}
 .plan-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:15px;
   margin-bottom:0;box-shadow:var(--sh-1);display:flex;flex-direction:column;min-width:0}
+.wx-src{font-size:11.5px;color:var(--ink-3);margin-top:6px;line-height:1.5}
 .plan-area .plan-more{margin-left:6px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);
   background:transparent;color:var(--brand);font:inherit;font-size:12px;cursor:pointer}
 #trip-gear{padding:6px 0 2px}
@@ -4930,6 +4931,10 @@ function weatherScore(tmax, tmin, pop){
    口径：按坐标取两位小数（≈1.1km）做键，40 分钟内认为还新鲜；**取不到新数据时宁可用过期的**，
    因为"上周五的预报"至少能说明那片区大概什么样，而空白只能说明我们没查成。
    缓存放在 localStorage，超时/写满/隐私模式全部静默降级——缓存失效不能变成页面失效。 */
+/* 天气是什么时候取到的（2026-12-13 第 180 轮）。owner 问过「天气为啥不是实时的」：
+   因为它是**预报**，不是实时观测——open-meteo 每一版 3 小时，我们每 40 分钟最多取一次。
+   这句话写在页面上，比写在聊天里有用。缓存命中时就按缓存的年龄倒推。 */
+var WX_AT = 0;
 var WX_TTL_MS = 40 * 60 * 1000;
 var WX_MEM = {};          /* 同一次会话里的内存层：并发请求只发一次 */
 var WX_HITS = 0;          /* 这一轮有几个片区用的是缓存——要在说明里写出来 */
@@ -4971,9 +4976,11 @@ function fetchWeek(c){
   if(hit && hit.age != null && hit.age < WX_TTL_MS){
     WX_MEM[k] = { d: hit.d };
     WX_HITS++;
+    if(!WX_AT) WX_AT = Date.now() - hit.age;
     return Promise.resolve(hit.d);
   }
   var pending = fetchWeekRaw(c).then(function(w){
+    WX_AT = Date.now();
     WX_MEM[k] = { d: wxTrim(w) };
     wxWrite(k, w);
     return w;
@@ -4981,7 +4988,7 @@ function fetchWeek(c){
     /* 请求失败/被限流：有过期的就用过期的，别让卡片变成空白 */
     delete WX_MEM[k];
     var stale = wxRead(k);
-    if(stale && stale.d){ WX_HITS++; return stale.d; }   /* 过期的也比空白强，但同样要算作"不是新数据" */
+    if(stale && stale.d){ WX_HITS++; if(!WX_AT && stale.age != null) WX_AT = Date.now() - stale.age; return stale.d; }   /* 过期的也比空白强，但同样要算作"不是新数据" */
     throw e;
   });
   return pending;
@@ -5450,6 +5457,16 @@ function planStopHTML(s, leg, dayLabel){
     '</li>';
 }
 
+/* 一句话交代天气的来源与时间：它是预报，不是实时观测（2026-12-13 第 180 轮） */
+function wxStampHTML(){
+  if(!WX_AT) return "";
+  var mins = Math.max(0, Math.round((Date.now() - WX_AT) / 60000));
+  var d = new Date(WX_AT);
+  var hh = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  var when = mins <= 1 ? "刚刚" : (mins < 90 ? (mins + " 分钟前") : (hh));
+  return '<div class="wx-src">天气是 open-meteo 的<b>预报</b>，每 3 小时一版（不是实时刻度）；' +
+         '这次取到 ' + when + '。</div>';
+}
 function wdayHTML(d, label){
   if(!d) return '<div class="pw-day pw-bad"><i>'+esc(label)+'</i><b>无</b><s>—</s></div>';
   var cls = d.score>=70 ? "pw-good" : d.score>=45 ? "pw-mid" : "pw-bad";
@@ -5755,7 +5772,7 @@ function planCardHTML(p, idx, quiet){
       : '';
     weather = nowHTML + '<div class="plan-week">' +
         wdayHTML(p.wFri, "周五夜") + wdayHTML(p.wSat, "周六") + wdayHTML(p.wSun, "周日") +
-      '</div>' + wadeHTML +
+      '</div>' + wxStampHTML() + wadeHTML +
       (bad && !quiet ? '<div class="plan-warn">这周末的天气不适合出门（上面对比着看）。硬要去就带好雨具，营地注意积水。</div>' : '');
   } else {
     /* 离线时别甩 HTTP 码：山里没信号是常态，人要知道的是"该干什么"（2026-11-25）。 */
@@ -7187,4 +7204,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1908 -->
+<!-- rebuild-trigger 20261213T2001 -->
