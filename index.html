@@ -5792,7 +5792,13 @@ function planBodyHTML(){
   }
   if(!PLAN.plans.length)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">当前范围内凑不出 3 个点以上的片区。' +
-      (PLAN.beenSkipped ? '<br>（你已经去过 '+PLAN.beenSkipped+' 个，都跳过了；' +
+      /* 第 168 轮：原来写"你已经去过 986 个"，可那是**候选范围内**的数。
+         一个人标了 1970 个，读到 986 会以为自己的标记丢了一半。
+         两个数都不同时把两个都说出来。 */
+      (PLAN.beenSkipped ? '<br>（候选里的 '+PLAN.beenSkipped+' 个你已经去过' +
+        (STATE.been.length > PLAN.beenSkipped
+          ? '（你一共标了 '+STATE.been.length+' 个）' : '') +
+        '，都跳过了；' +
         '<button class="chip" data-incl-been="1">把去过的也纳进来</button>）' : '') + '</div>';
 
   var sat = PLAN.plans.map(function(p){ return p.weatherOk&&p.wSat ? p.wSat.score : null; })
@@ -6899,4 +6905,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T0554 -->
+<!-- rebuild-trigger 20261213T0956 -->
