@@ -819,6 +819,13 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   margin-bottom:0;box-shadow:var(--sh-1);display:flex;flex-direction:column;min-width:0}
 .plan-area .plan-more{margin-left:6px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);
   background:transparent;color:var(--brand);font:inherit;font-size:12px;cursor:pointer}
+#trip-gear{padding:6px 0 2px}
+.gear-t{font-size:12.5px;color:var(--ink-3);margin:6px 0}
+.gear-t b{color:var(--ink-1);font-weight:600;margin-left:4px}
+.gear-items{display:flex;flex-wrap:wrap;gap:6px}
+.gear-i{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;
+  color:var(--ink-2);font:inherit;font-size:12.5px;cursor:pointer}
+.gear-i.on{background:var(--brand-soft,#eef4ff);border-color:transparent;color:var(--brand)}
 .plan-card .plan-acts{margin-top:auto}
 .plan-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .plan-head h4{margin:0;font-size:15px}
@@ -1298,6 +1305,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
     <div class="trip-tabs" id="trip-tabs"></div>
     <div class="trip-shared" id="trip-shared" hidden></div>
     <div id="trip-list"></div>
+    <div id="trip-gear"></div>
     <div class="ts-foot">
       <button id="trip-share-panel" class="primary">分享这份行程</button>
       <div class="ts-quiet">
@@ -3977,8 +3985,42 @@ function loadSharedTrip(){
   });
 }
 
+/* 带狗清单（2026-12-13 第 179 轮）：行程定了、字也分享了，接下来是"出门前别忘什么"。
+   这件事和"去哪"一样常在手机上看。清单只记在这台设备上，不做同步——它是一张便条。
+   项目只有一条：**能在路上补的东西也列**，因为野地里补不了。 */
+var GEAR = [
+  ["leash", "牵引绳（再加一条备用的）"],
+  ["water", "水碗 + 足量的水"],
+  ["food", "狗粮零食（按天分装）"],
+  ["bag", "垃圾袋（野地没有桶）"],
+  ["tick", "驱虫喷雾 / 体外驱虫"],
+  ["towel", "毛巾（吸水、擦脚）"],
+  ["kit", "宠物急救包"],
+  ["cert", "狗证 / 疫苗本照片"]
+];
+function gearList(){
+  try { return JSON.parse(localStorage.getItem("pp-gear-v1") || "[]") || []; } catch(e){ return []; }
+}
+function toggleGear(id){
+  var l = gearList(), i = l.indexOf(id);
+  if(i >= 0) l.splice(i, 1); else l.push(id);
+  try { localStorage.setItem("pp-gear-v1", JSON.stringify(l)); } catch(e){}
+}
+function renderGear(){
+  var box = el("trip-gear"); if(!box) return;
+  box.style.display = STATE.trip.length ? "" : "none";
+  if(!STATE.trip.length) return;
+  var have = gearList();
+  box.innerHTML = '<div class="gear-t">带狗清单 <b id="gear-n">' + have.length + '/' + GEAR.length + '</b></div>' +
+    '<div class="gear-items">' + GEAR.map(function(g){
+      var on = have.indexOf(g[0]) >= 0;
+      return '<button class="gear-i' + (on ? " on" : "") + '" data-gear="' + g[0] + '"' +
+        ' aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "✓ " : "") + esc(g[1]) + '</button>';
+    }).join("") + '</div>';
+}
 function renderTripPanel(){
   renderTripTabs();
+  renderGear();
   var box = el("trip-list"), sub = el("trip-sub");
   if(!STATE.trip.length){
     sub.textContent = "";
@@ -4258,6 +4300,13 @@ function bindTrip(){
     }});
   });
   el("trip-share").addEventListener("click", shareTrip);
+  var gearBox = el("trip-gear");
+  if(gearBox) gearBox.addEventListener("click", function(e){
+    var b = e.target.closest("[data-gear]");
+    if(!b) return;
+    toggleGear(b.getAttribute("data-gear"));
+    renderGear();
+  });
   el("trip-share-panel").addEventListener("click", shareTrip);
   /* 多份行程（2026-11-26）：标签用事件委托，标签条是重绘的，逐个绑会绑到已经换掉的节点上 */
   var tabs = el("trip-tabs");
@@ -7138,4 +7187,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1817 -->
+<!-- rebuild-trigger 20261213T1908 -->
