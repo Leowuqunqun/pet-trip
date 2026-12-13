@@ -3226,6 +3226,16 @@ function bind(){
       return;
     }
     if(e.target.closest(".day-trip [data-day-ics]")){ e.preventDefault(); saveDayTripIcs(); return; }
+    /* 三站一起加（2026-12-13 第 171 轮）：一条当天来回本来就是**一组**，
+       逐个点三次是把"我替你排好了"又拆回去让人自己拼。 */
+    if(e.target.closest(".day-trip [data-day-addall]")){
+      e.preventDefault();
+      var picks = dayTripPick(), added = 0;
+      picks.forEach(function(sp){ if(!inTrip(sp.id)){ toggleTrip(sp.id); added++; } });
+      renderPlan();
+      toast(added ? ("已把 " + added + " 个点加进行程") : "这三站已经在行程里了");
+      return;
+    }
     if(e.target.closest(".day-trip [data-day-next]")){
       e.preventDefault();
       STATE.dayAnchor = (STATE.dayAnchor || 0) + 1;
@@ -5793,12 +5803,14 @@ function dayTripHTML(){
       return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) +
         (sc ? '<i class="dt-s">' + esc(sc) + '</i>' : '') + '</button>' +
         '<span class="dt-h">车程 ' + hm(h) + '</span>' +
-        '<button class="dt-b" data-trip="' + esc(sp.id) + '">＋ 行程</button></div>';
+        '<button class="dt-b' + (inTrip(sp.id) ? ' on' : '') + '" data-trip="' + esc(sp.id) + '">' +
+          (inTrip(sp.id) ? '✓ 已加入' : '＋ 行程') + '</button></div>';
     }).join("") +
     '<div class="dt-note">16:00 前要到家，按这个顺序玩刚好；出发前打个电话确认今天开不开门。</div>' +
     '<div class="dt-acts">' +
       '<button class="dt-ics" data-day-ics="1">加进日历</button>' +
       '<button class="dt-ics" data-day-next="1">换一批</button>' +
+      '<button class="dt-ics" data-day-addall="1">三站都加进行程</button>' +
     '</div>' +
     '</div>';
 }
@@ -6936,4 +6948,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1136 -->
+<!-- rebuild-trigger 20261213T1144 -->
