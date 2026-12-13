@@ -2915,6 +2915,26 @@ function openDetail(id){
   html += '<div class="sec"><div class="sec-t">从出发点</div><div class="panel">' +
     '<div class="kv"><div class="k">单程</div><div class="v">'+hm(d.hours_oneway)+' · '+Math.round(d.km)+' km</div></div>' +
     '<div class="kv"><div class="k">来回</div><div class="v">约 '+hm(d.hours_oneway*2)+'</div></div>' +
+    (function(){
+      /* 钟点（2026-12-13 第 174 轮）：单程 1 小时 15 分是距离，"现在走几点到"才是决定。
+         周末在过就算今天，否则按周五 18:00 出发算——两套文案，同一个车程。 */
+      var hh = d.hours_oneway || 0;
+      if(!hh) return "";
+      var now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), wd = now.getDay();
+      function ck(m){
+        m = Math.round(((m % 1440) + 1440) % 1440);
+        return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2);
+      }
+      if(wd === 6 || (wd === 0 && nowM < 16 * 60)){
+        var arrive = nowM + 15 + hh * 60, back = 16 * 60 - hh * 60;
+        var txt = arrive <= 16 * 60
+          ? ('现在走，约 <b>' + ck(arrive) + '</b> 到 · 想 16:00 前到家，最晚 <b>' + ck(back) + '</b> 往回开')
+          : ('现在走要 <b>' + ck(arrive) + '</b> 才到，回来已过 16:00 —— 今天来不及，改天吧');
+        return '<div class="kv"><div class="k">今天</div><div class="v">' + txt + '</div></div>';
+      }
+      return '<div class="kv"><div class="k">周五</div><div class="v">' + DEPART_HOUR + ':00 出发，约 <b>' +
+        ck(DEPART_HOUR * 60 + hh * 60) + '</b> 到</div></div>';
+    })() +
     '<div class="kv"><div class="k">依据</div><div class="v" style="color:var(--ink-3);font-size:12px">'+esc(srcLabel(d.source))+'</div></div>' +
     '</div></div>';
 
@@ -7016,4 +7036,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1336 -->
+<!-- rebuild-trigger 20261213T1431 -->
