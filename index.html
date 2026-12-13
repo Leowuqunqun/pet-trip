@@ -383,6 +383,14 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .d-back:active{transform:scale(.97)}
 /* 行程按钮：小、靠右，点一下就进去，不用打开详情 */
 /* ＋ 浮在缩略图右上角：塞进文字行会被长事实挤走，且和第二行的车程抢位置 */
+.card-been{
+  position:absolute;right:30px;top:calc(50% - 12px);z-index:2;
+  height:24px;padding:0 8px;border-radius:999px;border:0;
+  background:rgba(255,255,255,.88);color:var(--ink-2);
+  font:inherit;font-size:12px;cursor:pointer;line-height:1;
+  box-shadow:0 1px 3px rgba(74,50,28,.18);
+}
+.card-been.on{background:var(--brand-soft,#eef4ff);color:var(--brand)}
 .card-trip{
   position:absolute;right:2px;top:calc(50% - 12px);z-index:2;
   width:24px;height:24px;padding:0;border-radius:999px;
@@ -1440,6 +1448,14 @@ function hmShort(h){
 }
 function tag(txt,cls){return '<span class="tag '+cls+'">'+esc(txt)+'</span>';}
 /* 卡片上的「加入行程」按钮：整行右侧、垂直居中（2026-11-20 owner 要求） */
+/* 卡片上直接标「去过」（2026-12-13 第 176 轮）：这件事原来只有点开详情才能做，
+   而人是在列表里一屏一屏扫过去的——扫到熟悉的地方，那一下才是判断的时刻。 */
+function beenBtnHTML(id){
+  var on = inBeen(id);
+  return '<button class="card-been' + (on ? " on" : "") + '" data-been="' + esc(id) + '"' +
+         ' title="' + (on ? "已标为去过，点一下撤销" : "标记为去过（之后不再推荐）") + '"' +
+         ' aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "✓ 去过" : "去过") + '</button>';
+}
 function tripBtnHTML(id){
   var on = inTrip(id);
   return '<button class="card-trip' + (on ? " on" : "") + '" data-trip="' + esc(id) + '"' +
@@ -2001,7 +2017,7 @@ function renderCards(list, totalAll){
            现在直接放在卡片上——看到"想去这儿"就能立刻以它为中心排一版。 */
         (spotCoord(s) ? '<button class="card-anchor" data-anchor="' + esc(s.id) + '"'
            + ' title="以这里为中心安排两天/三天">以这里为中心排行程</button>' : '') +
-      '</span>' + tripBtnHTML(s.id) + '</div>';
+      '</span>' + tripBtnHTML(s.id) + beenBtnHTML(s.id) + '</div>';
   }).join("") + (TOTAL > pageList.length
       ? '<div class="more-note">先列了 ' + pageList.length + ' 个，还有 ' +
         (TOTAL - pageList.length) + ' 个。<br>' +
@@ -3345,6 +3361,18 @@ function bind(){
        顺序不能反，否则点"＋ 行程"会顺带弹详情。 */
     var ab = e.target.closest("[data-anchor]");
     if(ab){ e.preventDefault(); openAnchor(ab.getAttribute("data-anchor")); return; }
+    var bvb = e.target.closest("[data-been]");
+    if(bvb){
+      e.preventDefault();
+      var bvid = bvb.getAttribute("data-been");
+      toggleBeen(bvid);
+      var onb = inBeen(bvid);
+      bvb.classList.toggle("on", onb);
+      bvb.textContent = onb ? "✓ 去过" : "去过";
+      bvb.setAttribute("aria-pressed", onb ? "true" : "false");
+      bvb.setAttribute("title", onb ? "已标为去过，点一下撤销" : "标记为去过（之后不再推荐）");
+      return;
+    }
     var tb = e.target.closest("[data-trip]");
     if(tb){
       e.preventDefault();
@@ -7065,4 +7093,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1528 -->
+<!-- rebuild-trigger 20261213T1627 -->
