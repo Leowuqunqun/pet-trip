@@ -793,7 +793,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .day-trip .dt-h{font-size:12px;color:var(--ink-3);flex:none}
 .day-trip .dt-b{flex:none;font:inherit;font-size:12px;border:1px solid var(--brand);color:var(--brand);
   background:var(--brand-soft);border-radius:999px;padding:0 10px;min-height:30px;cursor:pointer}
-.day-trip .dt-ics{margin-top:10px;font:inherit;font-size:12px;border:1px solid var(--line);
+.day-trip .dt-acts{display:flex;gap:8px;margin-top:10px}
+.day-trip .dt-s{display:block;font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400;margin-top:2px}
+.day-trip .dt-ics{margin-top:0;font:inherit;font-size:12px;border:1px solid var(--line);
   background:var(--card);color:var(--ink-2);border-radius:999px;padding:0 12px;min-height:32px;cursor:pointer}
 .day-trip .dt-note{font-size:11px;color:var(--ink-3);margin-top:8px;line-height:1.6}
 .plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:stretch}
@@ -3224,6 +3226,12 @@ function bind(){
       return;
     }
     if(e.target.closest(".day-trip [data-day-ics]")){ e.preventDefault(); saveDayTripIcs(); return; }
+    if(e.target.closest(".day-trip [data-day-next]")){
+      e.preventDefault();
+      STATE.dayAnchor = (STATE.dayAnchor || 0) + 1;
+      renderPlan();   /* 这块在 renderPlan 里画，render() 不会重画它 */
+      return;
+    }
     var nb = e.target.closest(".day-trip [data-id]");
     if(nb){ e.preventDefault(); openDetail(nb.getAttribute("data-id")); return; }
   }
@@ -5721,7 +5729,7 @@ function sceneBarHTML(){
    不是一份筛过的清单。这里直接挑：2 小时车程内、没去过、犬政策不是禁入、有实拍，
    取车程最短的那个当锚点，再收它 35 公里内的两个邻居——凑成一条当天来回的三站线。
    为什么敢这么排：当天来回的约束是**总时长**，锚点车程最短意味着留出的游玩时间最长。 */
-function dayTripPick(){
+function dayTripCandidates(){
   var all = (DATA && DATA.spots) || [], cand = [], i, s, h;
   for(i=0;i<all.length;i++){
     s = all[i];
@@ -5750,9 +5758,20 @@ function dayTripPick(){
     if(Math.abs(ha-hb) > 0.2) return ha-hb;
     return (b.pop||0) - (a.pop||0);
   });
+  return cand;
+}
+
+/* 换一批（2026-12-13 第 170 轮）：候选有几百个，原来永远只给排第一的那一组，
+   "今天就走"变成"只有这一条"。锚点按序号轮换，每批仍是同一片区内的三站——
+   换的是**去哪一片**，不是把远得离谱的地方硬凑进来。 */
+function dayTripPick(){
+  var cand = dayTripCandidates(), i;
   if(!cand.length) return [];
-  var base = cand[0], baseC = spotCoord(base), out = [base];
-  for(i=1;i<cand.length && out.length<3;i++){
+  var head = cand.slice(0, 12);
+  var idx = ((STATE.dayAnchor || 0) % head.length + head.length) % head.length;
+  var base = head[idx], baseC = spotCoord(base), out = [base];
+  for(i=0;i<cand.length && out.length<3;i++){
+    if(cand[i] === base) continue;
     var c = spotCoord(cand[i]);
     if(!c) continue;
     if(haversineKm(baseC, c) <= 35) out.push(cand[i]);
@@ -5770,12 +5789,17 @@ function dayTripHTML(){
     '<div class="dt-t">今天就走 · 当天来回 <i>2 小时车程内、没去过、犬政策不是禁入</i></div>' +
     picks.map(function(sp){
       var h = spotH(sp);
-      return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) + '</button>' +
+      var sc = (sp.scenes || []).filter(function(x){ return x.indexOf("遛弯") < 0; }).slice(0, 2).join(" · ");
+      return '<div class="dt-r"><button class="dt-n" data-id="' + esc(sp.id) + '">' + esc(sp.name) +
+        (sc ? '<i class="dt-s">' + esc(sc) + '</i>' : '') + '</button>' +
         '<span class="dt-h">车程 ' + hm(h) + '</span>' +
         '<button class="dt-b" data-trip="' + esc(sp.id) + '">＋ 行程</button></div>';
     }).join("") +
     '<div class="dt-note">16:00 前要到家，按这个顺序玩刚好；出发前打个电话确认今天开不开门。</div>' +
-    '<button class="dt-ics" data-day-ics="1">加进日历</button>' +
+    '<div class="dt-acts">' +
+      '<button class="dt-ics" data-day-ics="1">加进日历</button>' +
+      '<button class="dt-ics" data-day-next="1">换一批</button>' +
+    '</div>' +
     '</div>';
 }
 
@@ -6912,4 +6936,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261213T1051 -->
+<!-- rebuild-trigger 20261213T1136 -->
