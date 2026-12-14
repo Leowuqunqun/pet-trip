@@ -392,6 +392,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 }
 .card-been.on{background:var(--brand-soft,#eef4ff);color:var(--brand)}
 .card-want.on{color:#b8860b;background:#fff8e6}
+.chip-want[aria-pressed="true"]{background:#fff8e6;border-color:#e8c46a;color:#9a6b00}
 .want-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
 .want-chips .been-chip-wrap{display:inline-flex;align-items:center;gap:2px}
 .want-chips .want-add{font-style:normal;cursor:pointer;color:var(--brand);padding:0 3px;font-size:12px;
@@ -1620,6 +1621,9 @@ function syncFilterUI(){
 }
 
 function match(s){
+  /* 「只看想去的」（2026-12-14 第 190 轮）：清单里的点散在全国，靠翻卡片找不回来，
+     所以给一个开关——打开后整张列表只剩清单里的那些。 */
+  if(STATE.onlyWant && !inWant(s.id)) return false;
   var dr = driveInfo(s);
   if(dr && STATE.hours != null && dr.hours_oneway > STATE.hours) return false;
   if(!dr) return false;
@@ -2365,6 +2369,13 @@ function renderSceneBar(){
     return '<button class="chip" data-scene="'+esc(k)+'" aria-pressed="false">'+
              esc(k)+' <b style="font-weight:600;opacity:.6">'+(counts[k]||0)+'</b></button>';
   }).join("");
+  /* 「只看想去的」放在玩法条最前面：它不是在选玩法，是在换一个池子看。 */
+  var nWant = (STATE.want || []).length;
+  if(nWant){
+    html = '<button class="chip chip-want" data-wantonly="1" aria-pressed="' +
+           (STATE.onlyWant ? "true" : "false") + '">★ 只看想去的 <b style="font-weight:600;opacity:.6">' +
+           nWant + '</b></button>' + html;
+  }
   el("fpanel-scenes").innerHTML = html;
 
   /* 派生条件：能过夜 / 能露营。数量现算，不写死。
@@ -3212,6 +3223,15 @@ function bind(){
     var b = e.target.closest(".chip"); if(!b) return;
     var on = b.getAttribute("aria-pressed") === "true";
     b.setAttribute("aria-pressed", on ? "false" : "true");
+    if(b.hasAttribute("data-wantonly")){
+      e.preventDefault();
+      STATE.onlyWant = !STATE.onlyWant;
+      b.setAttribute("aria-pressed", STATE.onlyWant ? "true" : "false");
+      render();
+      if(typeof renderSceneBar === "function") renderSceneBar();
+      toast(STATE.onlyWant ? "只显示想去清单里的点" : "已恢复显示全部");
+      return;
+    }
     if(b.hasAttribute("data-scene")){
       STATE.scenes[b.getAttribute("data-scene")] = !on;
     } else if(b.hasAttribute("data-dog")){
@@ -3680,6 +3700,7 @@ function toggleWant(id){
   if(i >= 0) STATE.want.splice(i, 1); else STATE.want.unshift(id);
   saveWant(); render();
   if(typeof renderBeenPanel === "function") renderBeenPanel();
+  if(typeof renderSceneBar === "function") renderSceneBar();
 }
 function toggleBeen(id){
   var i = STATE.been.indexOf(id);
@@ -7315,4 +7336,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T0957 -->
+<!-- rebuild-trigger 20261214T1019 -->
