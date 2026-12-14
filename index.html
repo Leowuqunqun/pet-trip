@@ -4758,7 +4758,7 @@ function sceneRestore(){
     return (k && PLAN_SCENES.indexOf(k) >= 0) ? k : null;   /* 词表改了就自然忘掉 */
   }catch(e){ return null; }
 }
-var PLAN = { weekOffset:0, state:"idle", plans:[], err:"", fetchedAt:"", pool:0, window:null, at:0, scene:null };
+var PLAN = { weekOffset:0, state:"idle", plans:[], err:"", fetchedAt:"", pool:0, window:null, at:0, scene:null, overnight:false };
 /* 注意：上面的 sceneRestore() **不能**写在这里。PLAN_SCENES 在本函数下方才赋值，
    而此时 `var PLAN_SCENES` 只是声明、值是 undefined，indexOf 会抛异常，
    被 try 吞掉之后"记忆"永远恢复不出来，而且不报错——静默失效最难查。
@@ -5432,7 +5432,10 @@ function buildPlans(){
     if(!PLAN_PROV[s.province]) return false;
     if(h==null || h>lim) return false;
     if(spotCoord(s)==null) return false;
-    if(((s.dog||{}).policy)==="forbidden") return false;
+    /* 方向文件 5.5（2026-12-14）：默认档 = 犬政策 allowed + 车程 + 天气。
+       以前只挡 forbidden——unknown/leash/restricted 还能进推荐，页面却写着「可带狗」的
+       理由行，等于拿中性的策略当成了明确许可。默认推荐只收 policy==="allowed"。 */
+    if(((s.dog||{}).policy)!=="allowed") return false;
     if(s.kind==="transit") return false;
     if(/码头|停车场|公交|地铁|客运站|收费站|服务区|执法/.test(s.name)) return false;
     /* 坐标可疑的点不进推荐：一个 400km 外的错误图钉，不如本周少给一条路线 */
@@ -6286,6 +6289,12 @@ function sceneBarHTML(){
     out += '<button class="'+(PLAN.scene===k?"on":"")+'" data-plan-scene="'+k+'" aria-pressed="'+(PLAN.scene===k?"true":"false")+'">'+
            k+'<i>'+n+'</i></button>';
   });
+  /* 过夜是独立过滤器（方向文件 5.5）：只列已核实的点，数量写在按钮上。 */
+  var ovN = 0;
+  (DATA && DATA.spots || []).forEach(function(s){
+    if(s.overnight && s.overnight.confidence === "confirmed") ovN++;
+  });
+  out += '<button class="'+(PLAN.overnight?"on":"")+'" data-plan-overnight="1" aria-pressed="'+(PLAN.overnight?"true":"false")+'">过夜 · 已核实<i>'+ovN+'</i></button>';
   return out + '</div>';
 }
 
@@ -6427,7 +6436,85 @@ function dayTripHTML(){
     '</div>';
 }
 
+/* 过夜过滤器（第 204 轮，方向文件 5.5）：
+   只列 overnight.confidence==="confirmed" 的点；inferred/unknown 绝不补名额。
+   不足 3 个就明说不足——「凑 3 个」是承诺，不是可以拿估算填的坑。 */
+var OV_DETAIL_LOADING = false;
+function ensureOvernightEvidence(){
+  if(LAZY_SRC && LAZY_SRC.state === "ok" && LAZY_SRC.map) return;
+  if(OV_DETAIL_LOADING) return;
+  OV_DETAIL_LOADING = true;
+  fetch("spots-detail.json", {cache:"no-cache"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function(m){
+    LAZY_SRC.map = m || {}; LAZY_SRC.state = "ok";
+    absorbDogEvidence(LAZY_SRC.map);
+    absorbPhotos(LAZY_SRC.map);
+    absorbOvernightEvidence(LAZY_SRC.map);
+    OV_DETAIL_LOADING = false;
+    if(PLAN.overnight && PLAN.state === "done") renderPlan();
+  }).catch(function(){ OV_DETAIL_LOADING = false; });
+}
+function overnightPool(){
+  var all = (DATA && DATA.spots) || [];
+  return all.filter(function(s){
+    return s.overnight && s.overnight.confidence === "confirmed";
+  }).sort(function(a,b){
+    var ha=spotH(a), hb=spotH(b);
+    if(ha==null && hb==null) return 0;
+    if(ha==null) return 1;
+    if(hb==null) return -1;
+    return ha-hb;
+  });
+}
+function ovQuote(s){
+  var ev = ((s.overnight||{}).evidence) || [];
+  for(var i=0;i<ev.length;i++){
+    var q = ev[i] && ev[i].quote;
+    if(q && /过夜|夜宿|住一晚|住一夜|露宿|过夜露营/.test(q)) return ev[i];
+  }
+  return null;
+}
+function overnightPanelHTML(){
+  var pool = overnightPool();
+  var head = '<div class="plan-loading" style="text-align:left">过夜 · 只看<b>已核实</b>的点：已核实 <b>' + pool.length + '</b> 个。' +
+    '<br>待核实（inferred / unknown）的点位不参与推荐。</div>';
+  if(!pool.length)
+    return head + '<div class="plan-warn" data-ov-short="1">已核实不足：目前没有已核实的过夜点。</div>';
+  var short = pool.length < 3;
+  var body = short ? ('<div class="plan-warn" data-ov-short="1">已核实不足：只有 ' + pool.length +
+      ' 个已核实的过夜点（凑 3 个还差 ' + (3 - pool.length) + ' 个）。待核实点位不参与推荐。</div>') : '';
+  body += '<div class="plan-cards">' + pool.map(function(s){
+    var o = s.overnight || {}, dg = s.dog || {};
+    var ev = ovQuote(s);
+    var quote = ev ? ev.quote : (o.oq || '');
+    var url = ev && ev.note_url;
+    var qhtml = quote
+      ? (url ? '<a class="src-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">「'+esc(String(quote).slice(0,90))+'」</a>'
+             : '「'+esc(String(quote).slice(0,90))+'」')
+      : '原文暂缺';
+    var dk = dogKey(s);
+    var dgEv = dg.evidence;
+    var dogQuote = typeof dgEv === "string" ? dgEv : ((dgEv && dgEv.quote) || "");
+    var basis = DOG_BASIS[s.dog_tier] ? DOG_BASIS[s.dog_tier][0] : "";
+    var h = spotH(s);
+    var nl = NIGHT_LABEL[o.status] ? NIGHT_LABEL[o.status][0] : (o.status || "过夜未核实");
+    return '<div class="plan-card ov-card" data-ov-card="'+esc(s.id)+'" data-ov-conf="'+esc(o.confidence)+'">' +
+      '<h4><button class="sd-loc" data-id="'+esc(s.id)+'">'+esc(s.name)+'</button></h4>' +
+      '<div class="plan-line"><b>过夜</b>'+esc(nl)+'（已核实）</div>' +
+      '<div class="plan-line"><b>过夜依据</b>'+qhtml+'</div>' +
+      '<div class="plan-line"><b>车程</b>'+(h!=null ? '距上海 '+hm(h) : '车程未知')+'</div>' +
+      '<div class="plan-line"><b>犬政策</b>'+esc(DOG_LABEL[dk] ? DOG_LABEL[dk][0] : "犬政策未核实")+
+        (basis ? ' · '+esc(basis) : '')+(dogQuote ? '：「'+esc(String(dogQuote).slice(0,60))+'」' : '')+'</div>' +
+      '<div class="plan-acts"><button class="plan-to-trip" data-trip="'+esc(s.id)+'">＋ 行程</button></div>' +
+      '</div>';
+  }).join('') + '</div>';
+  return head + body;
+}
+
 function planBodyHTML(){
+  if(PLAN.overnight) return weekBarHTML() + sceneBarHTML() + overnightPanelHTML();
   if(PLAN.state==="loading" && !PLAN.plans.length)
     return weekBarHTML() + sceneBarHTML() + '<div class="plan-loading">正在取天气、算路线…</div>';
   /* 已经有结果、又点了新的玩法/周末时，旧卡片要留在原地（别闪成空白），
@@ -6758,6 +6845,13 @@ document.addEventListener("click", function(e){
     openPlan();
     return;
   }
+  var ovb = e.target.closest && e.target.closest("[data-plan-overnight]");
+  if(ovb){
+    PLAN.overnight = !PLAN.overnight;
+    PLAN.dirty = true;
+    openPlan();
+    return;
+  }
   var sc = e.target.closest && e.target.closest("[data-plan-scene]");
   if(sc){
     var key = sc.getAttribute("data-plan-scene") || null;
@@ -6788,6 +6882,11 @@ function loadPlans(){
   PLAN.dirty = false;
   /* 条件变了（换周末/改车程）就回到第一批，否则会带着上一次的翻页深度看新结果 */
   PLAN.page = 0;
+  if(PLAN.overnight){
+    PLAN.state="done"; PLAN.err=""; PLAN.plans=[]; PLAN.at=Date.now(); renderPlan();
+    ensureOvernightEvidence();
+    return;
+  }
   PLAN.state="loading"; PLAN.err=""; renderPlan();
   buildPlans().then(function(list){
     if(gen !== PLAN.gen) return;
@@ -7561,4 +7660,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1633 -->
+<!-- rebuild-trigger 20261214T1725 -->
