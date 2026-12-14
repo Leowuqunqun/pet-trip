@@ -6762,20 +6762,25 @@ function paintPlanBox(box, html){
    说清楚反而是可信度。口径与筛选器完全一致（isNight + 有图 + 犬档 + 车程），不另立一套。 */
 function weekendUsableCount(){
   /* 返回 {usable, dogless}：
-     usable  = 四条全齐（犬档明确/默认 + 过夜 + 实拍 + 5h 内）——这就是"周末真能去"
-     dogless = 除了犬政策没写以外，别的都齐 —— 差额的原因要说出来，不然 211 这个数字
-               看着像"数据不行"，其实是"还差最后一步核实"。 */
+     usable  = 新口径四条全齐（犬 strength==="strong" + 过夜 confidence==="confirmed" 且非 forbidden
+               + 有实拍 + 5h 内）——这就是"周末真能去"
+     dogless = 过夜/实拍/5h 都齐、只差犬依据没到 strong 的点。
+     2026-12-14 第 205 轮 S042：旧口径用 dog_tier 的 explicit/default + 只看过夜 status，
+     把 inferred 过夜算成"齐"（245 个里有 234 个是推断），与「推断不进推荐」自相矛盾。
+     口径与筛选器/推荐一致，不再另立一套。 */
   var usable = 0, dogless = 0, all = (DATA && DATA.spots) || [];
   for(var i=0;i<all.length;i++){
     var s = all[i], prov = s.province || "";
     if(prov!=="上海" && prov!=="江苏" && prov!=="浙江" && prov!=="安徽") continue;
-    var _k = nightKey(s);
-    if(_k!=="official_camp" && _k!=="lodging" && _k!=="allowed_wild") continue;
+    var o = s.overnight || {};
+    if(o.confidence !== "confirmed") continue;
+    if(o.status === "forbidden") continue;
     if(!(s.photos||[]).length) continue;
     var h = hoursOf(s);
     if(!(typeof h==="number" && h<=5)) continue;
-    if(s.dog_tier==="explicit" || s.dog_tier==="default") usable++;
-    else if(s.dog_tier==="unknown") dogless++;
+    var d = s.dog || {};
+    if(d.policy === "allowed" && d.strength === "strong") usable++;
+    else if(d.policy !== "forbidden" && d.policy !== "restricted") dogless++;
   }
   return {usable: usable, dogless: dogless};
 }
@@ -7720,4 +7725,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T2031 -->
+<!-- rebuild-trigger 20261214T2045 -->
