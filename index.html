@@ -1413,7 +1413,7 @@ var DOG_LABEL = {
   forbidden:["禁入","r"], restricted:["部分区域受限","a"], unknown:["犬政策未核实","n"],
   /* 犬政策三档（2026-12-14 第 205 轮，S042 决定 2）：allowed 但依据不够 strong 的点，
      标题不许写「可带狗」——「没查到禁令」不等于「能带狗」。 */
-  weak:["未核实是否可带狗","n"]
+  weak:["未核实是否可带狗（未查到禁令）","n"]
 };
 /* 犬档依据（2026-11-25）：explicit=原文点名可带、default=没查到禁令按默认放行、
    restricted=部分不让、veto=整体不让、unknown=未核实。
@@ -2013,7 +2013,10 @@ function renderCards(list, totalAll){
        明确友好（232）= 笔记/园区明说可以带；默认允许（67）= 只是现场没禁止标识。
        两者风险不同，卡片上就该看出来。 */
     var tier = s.dog_tier || "unknown";
-    var dogTxt = tier==="explicit"   ? ["明确友好","g"]
+    /* 第 205 轮 S042 决定 2：weak（默认放行/合集未点名）不许在卡片上再用「默认允许」
+       这种像是结论的徽章——标题直接写「未核实是否可带狗（未查到禁令）」。 */
+    var dogTxt = (dk === "weak") ? [DOG_LABEL.weak[0], DOG_LABEL.weak[1]]
+               : tier==="explicit"   ? ["明确友好","g"]
                : tier==="default"    ? ["默认允许","a"]
                : tier==="veto"       ? ["禁入","r"]
                : tier==="restricted" ? ["部分受限","a"]
@@ -7682,4 +7685,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1759 -->
+<!-- rebuild-trigger 20261214T2002 -->
