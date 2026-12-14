@@ -396,6 +396,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .want-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
 .want-chips .been-chip-wrap{display:inline-flex;align-items:center;gap:2px}
 .want-chips .chip-h{font-size:11px;opacity:.62;margin-left:4px}
+.card-wx{font-size:11.5px;color:#5b7a63;margin:1px 0 2px}
+.card-wx:empty{display:none}
+.card-wx.bad{color:#b0503a}
 .d-wx{font-size:12.5px;color:#5b7a63;margin:-2px 0 6px}
 .d-wx.bad{color:#b0503a}
 .want-sum{font-size:12px;color:#6b6559;margin:2px 0 6px}
@@ -2049,6 +2052,7 @@ function renderCards(list, totalAll){
           '<span>'+Math.round(d.km)+' km</span>'; })(driveInfo(s)) +
           '<span>'+esc(s.city||"")+'</span>' +
         '</span>' +
+        '<span class="card-wx" data-wx="' + esc(s.id) + '"></span>' +
         '<span class="card-facts">' + facts.join("") + '</span>' +
         /* 2026-11-23 owner：排行程的入口原来只在详情页里，得先点开卡片才看得见。
            现在直接放在卡片上——看到"想去这儿"就能立刻以它为中心排一版。 */
@@ -2062,6 +2066,50 @@ function renderCards(list, totalAll){
         Math.min(PAGE, TOTAL - pageList.length) + ' 个</button> ' +
         '<span class="more-hint">或者缩小一下地图范围</span></div>'
       : "");
+  fillCardWx();
+}
+
+/* 卡片上的周六天气（2026-12-14 第 195 轮）。
+   清单里已经有天气了，但"扫一眼列表挑一个"发生在卡片上——天气在那儿缺席，
+   就得先点开才知道这周末有没有雨。只给前 8 张取：一屏最多看这么多，
+   剩下的当用户往下翻、或点进详情时再补，不拿 60 个请求换 8 张卡的信息。 */
+function cardWxText(id){
+  var w = WANT_WX[id];
+  if(!w || w.err || !w.sat) return "";
+  return "周六 " + Math.round(w.sat.tmax) + "°" + (w.sat.pop == null ? "" : " " + w.sat.pop + "%");
+}
+function fillCardWx(){
+  var boxes = document.querySelectorAll(".card[data-id]");
+  var wk = thisWeekend(0);
+  for(var i = 0; i < boxes.length && i < 8; i++){
+    var id = boxes[i].getAttribute("data-id");
+    var host = boxes[i].querySelector(".card-wx");
+    if(!host) continue;
+    var t = cardWxText(id);
+    if(t){
+      if(host.textContent !== t){
+        host.textContent = t;
+        host.classList.toggle("bad", !!(WANT_WX[id] && WANT_WX[id].bad));
+      }
+      continue;
+    }
+    if(WANT_WX[id] || WANT_WX_PENDING[id]) continue;
+    var sp = findSpot(id);
+    if(!sp || !sp.gcj) continue;
+    (function(sid, lon, lat){
+      WANT_WX_PENDING[sid] = 1;
+      fetchWeek([lon, lat]).then(function(w){
+        var d = dayOf(w, wk.sat) || dayOf(w, wk.sun);
+        var BAD = {65:1, 67:1, 75:1, 82:1, 95:1, 96:1, 99:1};
+        WANT_WX[sid] = { sat: d || null, bad: !!(d && (BAD[d.code] || (d.pop || 0) >= 50)) };
+      }, function(){
+        WANT_WX[sid] = { err: 1 };
+      }).then(function(){
+        delete WANT_WX_PENDING[sid];
+        fillCardWx();
+      });
+    })(id, sp.gcj[0], sp.gcj[1]);
+  }
 }
 
 /* ───────── 出发点 ───────── */
@@ -7442,4 +7490,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1255 -->
+<!-- rebuild-trigger 20261214T1307 -->
