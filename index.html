@@ -394,6 +394,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .card-want.on{color:#b8860b;background:#fff8e6}
 .want-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
 .want-chips .been-chip-wrap{display:inline-flex;align-items:center;gap:2px}
+.want-chips .want-add{font-style:normal;cursor:pointer;color:var(--brand);padding:0 3px;font-size:12px;
+  border-left:1px solid var(--line,#e6e2dc);margin-left:2px}
+.want-chips .want-add.on{color:#0a8f4d}
 .want-chips .been-x{font-style:normal;cursor:pointer;color:var(--ink-3);padding:0 3px;font-size:13px}
 .want-chips .been-x:hover{color:var(--rose)}
 .card-trip{
@@ -3713,8 +3716,14 @@ function wantGroupHTML(){
   if(!ids.length) return "";
   var chips = ids.map(function(id){
     var s = findSpot(id); if(!s) return "";
+    /* 想去清单的下一步就是"这周去哪个"——所以每个名字旁边直接给一个「＋行程」，
+       不必先在地图上找到它再点。已经在行程里的那个显示成 ✓（2026-12-14 第 189 轮）。 */
+    var inT = STATE.trip.indexOf(id) >= 0;
     return '<span class="been-chip-wrap"><button class="chip" data-planlocate="' + esc(id) + '">' +
-           esc(s.name) + '</button><i class="been-x" data-want="' + esc(id) + '" title="移出想去清单">×</i></span>';
+           esc(s.name) + '</button>' +
+           '<i class="want-add' + (inT ? ' on' : '') + '" data-addtrip="' + esc(id) + '" title="' +
+           (inT ? "已在行程里，点一下移出" : "加进这周的行程") + '">' + (inT ? "✓" : "＋") + '</i>' +
+           '<i class="been-x" data-want="' + esc(id) + '" title="移出想去清单">×</i></span>';
   }).join("");
   return '<div class="fp-title">想去的 ' + ids.length +
       ' 个<small class="fp-hint">点名字在地图上定位 · 点 × 移出</small></div>' +
@@ -3744,6 +3753,19 @@ function renderBeenPanel(){
 /* 「想去」只有一个动作，而且卡片和详情页都有这个按钮——所以放在 document 上捕获阶段
    统一处理，先于卡片的"点开详情"接手，免得点一下星星却打开了详情（2026-12-14 第 188 轮）。 */
 document.addEventListener("click", function(e){
+  var ab = e.target.closest ? e.target.closest("[data-addtrip]") : null;
+  if(ab){
+    e.preventDefault(); e.stopPropagation();
+    var aid = ab.getAttribute("data-addtrip");
+    var has = STATE.trip.indexOf(aid) >= 0;
+    toggleTrip(aid);
+    ab.classList.toggle("on", !has);
+    ab.textContent = !has ? "✓" : "＋";
+    ab.setAttribute("title", !has ? "已在行程里，点一下移出" : "加进这周的行程");
+    if(typeof renderBeenPanel === "function") renderBeenPanel();
+    toast(!has ? "加进行程了" : "已从行程里移出");
+    return;
+  }
   var wb = e.target.closest ? e.target.closest("[data-want]") : null;
   if(!wb) return;
   e.preventDefault(); e.stopPropagation();
@@ -7293,4 +7315,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T0855 -->
+<!-- rebuild-trigger 20261214T0957 -->
