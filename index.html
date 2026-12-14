@@ -3009,7 +3009,7 @@ function openDetail(id){
   html += '<div class="sec"><div class="sec-t">带狗政策</div><div class="panel">' +
     '<div class="kv"><div class="k">结论</div><div class="v">'+tag(DOG_LABEL[dk][0],DOG_LABEL[dk][1])+'</div></div>' +
     (function(){
-      var b = DOG_BASIS[s.dog_tier] || null;
+      var b = (dk === "weak") ? null : (DOG_BASIS[s.dog_tier] || null);
       if(!b) return "";
       return '<div class="kv"><div class="k">依据</div><div class="v">'+tag(b[0], b[1])+'</div></div>';
     })() +
@@ -6512,7 +6512,11 @@ function overnightPanelHTML(){
     var dk = dogKey(s);
     var dgEv = dg.evidence;
     var dogQuote = typeof dgEv === "string" ? dgEv : ((dgEv && dgEv.quote) || "");
-    var basis = DOG_BASIS[s.dog_tier] ? DOG_BASIS[s.dog_tier][0] : "";
+    /* 第 205 轮 · 补：weak 档整行只说「未核实是否可带狗（未查到禁令）」。
+       旧的 DOG_BASIS 用的是 strength 分档之前的 dog_tier（default=「按默认放行」/
+       explicit=「原文点名可带」），继续挂在 weak 后面会和结论自相矛盾。 */
+    var basis = (dk === "weak") ? "" : (DOG_BASIS[s.dog_tier] ? DOG_BASIS[s.dog_tier][0] : "");
+    if(dk === "weak"){ dogQuote = ""; }
     var h = spotH(s);
     var nl = NIGHT_LABEL[o.status] ? NIGHT_LABEL[o.status][0] : (o.status || "过夜未核实");
     return '<div class="plan-card ov-card" data-ov-card="'+esc(s.id)+'" data-ov-conf="'+esc(o.confidence)+'">' +
@@ -7685,4 +7689,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T2002 -->
+<!-- rebuild-trigger 20261214T2018 -->
