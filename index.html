@@ -2884,7 +2884,9 @@ function fillDetailWx(s){
   }
   var draw = function(){
     var w = WANT_WX[s.id];
-    if(!w){ host.textContent = ""; host.classList.remove("bad"); return; }
+    /* 天气还没回来时以前写空串——打开详情看到一块空白，用户不知道是在等、
+       还是这个点没有天气（2026-12-14 第 201 轮）。写清"正在取"。 */
+    if(!w){ host.textContent = "周六天气：正在取…"; host.classList.remove("bad"); return; }
     if(w.err){ host.textContent = "周六天气：暂时取不到"; host.classList.remove("bad"); return; }
     if(!w.sat){ host.textContent = "周六天气：没有预报"; host.classList.remove("bad"); return; }
     host.textContent = "周六 " + Math.round(w.sat.tmax) + "° / " + Math.round(w.sat.tmin) + "°" +
@@ -7559,4 +7561,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1545 -->
+<!-- rebuild-trigger 20261214T1633 -->
