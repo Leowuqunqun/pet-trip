@@ -391,6 +391,11 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   box-shadow:0 1px 3px rgba(74,50,28,.18);
 }
 .card-been.on{background:var(--brand-soft,#eef4ff);color:var(--brand)}
+.card-want.on{color:#b8860b;background:#fff8e6}
+.want-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
+.want-chips .been-chip-wrap{display:inline-flex;align-items:center;gap:2px}
+.want-chips .been-x{font-style:normal;cursor:pointer;color:var(--ink-3);padding:0 3px;font-size:13px}
+.want-chips .been-x:hover{color:var(--rose)}
 .card-trip{
   position:absolute;right:2px;top:calc(50% - 12px);z-index:2;
   width:24px;height:24px;padding:0;border-radius:999px;
@@ -1469,6 +1474,12 @@ function beenBtnHTML(id){
          ' title="' + (on ? "已标为去过，点一下撤销" : "标记为去过（之后不再推荐）") + '"' +
          ' aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "✓ 去过" : "去过") + '</button>';
 }
+function wantBtnHTML(id){
+  var on = inWant(id);
+  return '<button class="card-been card-want' + (on ? " on" : "") + '" data-want="' + esc(id) + '"' +
+         ' title="' + (on ? "已在想去清单里，点一下移出" : "先记下来，之后慢慢挑") + '"' +
+         ' aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "★ 想去" : "☆ 想去") + '</button>';
+}
 function tripBtnHTML(id){
   var on = inTrip(id);
   return '<button class="card-trip' + (on ? " on" : "") + '" data-trip="' + esc(id) + '"' +
@@ -2030,7 +2041,7 @@ function renderCards(list, totalAll){
            现在直接放在卡片上——看到"想去这儿"就能立刻以它为中心排一版。 */
         (spotCoord(s) ? '<button class="card-anchor" data-anchor="' + esc(s.id) + '"'
            + ' title="以这里为中心安排两天/三天">以这里为中心排行程</button>' : '') +
-      '</span>' + tripBtnHTML(s.id) + beenBtnHTML(s.id) + '</div>';
+      '</span>' + tripBtnHTML(s.id) + wantBtnHTML(s.id) + beenBtnHTML(s.id) + '</div>';
   }).join("") + (TOTAL > pageList.length
       ? '<div class="more-note">先列了 ' + pageList.length + ' 个，还有 ' +
         (TOTAL - pageList.length) + ' 个。<br>' +
@@ -2836,7 +2847,9 @@ function openDetail(id){
           '</div>' +
           '<div class="sec" style="margin-top:6px"><button class="beenbtn' +
           (inBeen(s.id) ? ' on' : '') + '" data-been="' + esc(s.id) + '">' +
-          (inBeen(s.id) ? '✓ 去过了 · 再点一下撤销' : '标记为去过（之后不再推荐）') + '</button></div>';
+          (inBeen(s.id) ? '✓ 去过了 · 再点一下撤销' : '标记为去过（之后不再推荐）') + '</button>' +
+          '<button class="beenbtn" data-want="' + esc(s.id) + '">' +
+          (inWant(s.id) ? '★ 在想去清单里 · 再点一下移出' : '☆ 先记进想去清单') + '</button></div>';
 
   /* 溪谷安全（2026-12-13 第 161 轮）：卡片层面第 160 轮已经会提醒"雨天别下河床"，
      但人是从单点页决定"要不要去"的，点开一个溯溪点却只字不提涨水，前面那句就白说了。
@@ -3635,6 +3648,8 @@ function renderTripTabs(){
    「每周带狗去哪玩」这个每周会重复发生的需求，最怕的就是**反复推同一个地方**——
    去过的地方不是不能再去，而是不该再占推荐位。所以这里只记"去过"，不记别的。 */
 var BEEN_KEY = "pp-been-v1";
+/* STATE.want 与 STATE.been 同层：都是"人自己的判断"，不来自数据 */
+STATE.want = STATE.want || [];
 function saveBeen(){ try{ localStorage.setItem(BEEN_KEY, JSON.stringify(STATE.been)); }catch(e){} }
 function loadBeen(){
   try{
@@ -3643,6 +3658,26 @@ function loadBeen(){
   }catch(e){}
 }
 function inBeen(id){ return STATE.been.indexOf(id) >= 0; }
+
+/* ───────── 想去（2026-12-14 第 188 轮） ─────────
+   「去过」记的是历史，「行程」记的是这一趟。中间还缺一层：**扫列表时想留住的那几个**——
+   200 多张卡里挑出 5 个，不可能当场排成路线，也不想靠记忆。所以单开一份短名单，
+   和去过一样只存 id，不动点位数据。 */
+var WANT_KEY = "pp-want-v1";
+function saveWant(){ try{ localStorage.setItem(WANT_KEY, JSON.stringify(STATE.want)); }catch(e){} }
+function loadWant(){
+  try{
+    var a = JSON.parse(localStorage.getItem(WANT_KEY) || "[]");
+    if(a instanceof Array) STATE.want = a.filter(function(x){ return typeof x === "string"; });
+  }catch(e){}
+}
+function inWant(id){ return STATE.want.indexOf(id) >= 0; }
+function toggleWant(id){
+  var i = STATE.want.indexOf(id);
+  if(i >= 0) STATE.want.splice(i, 1); else STATE.want.unshift(id);
+  saveWant(); render();
+  if(typeof renderBeenPanel === "function") renderBeenPanel();
+}
 function toggleBeen(id){
   var i = STATE.been.indexOf(id);
   if(i >= 0) STATE.been.splice(i, 1); else STATE.been.unshift(id);
@@ -3673,15 +3708,28 @@ function renderBeenChips(){
       : '');
 }
 
+function wantGroupHTML(){
+  var ids = STATE.want || [];
+  if(!ids.length) return "";
+  var chips = ids.map(function(id){
+    var s = findSpot(id); if(!s) return "";
+    return '<span class="been-chip-wrap"><button class="chip" data-planlocate="' + esc(id) + '">' +
+           esc(s.name) + '</button><i class="been-x" data-want="' + esc(id) + '" title="移出想去清单">×</i></span>';
+  }).join("");
+  return '<div class="fp-title">想去的 ' + ids.length +
+      ' 个<small class="fp-hint">点名字在地图上定位 · 点 × 移出</small></div>' +
+    '<div class="want-chips">' + chips + '</div>';
+}
 function renderBeenPanel(){
   var box = el("fpanel-been"); if(!box) return;
   var total = (STATE.been || []).length;
   if(!total){
-    box.innerHTML = '<div class="fp-title">去过的地方<small class="fp-hint">还没有</small></div>' +
+    box.innerHTML = wantGroupHTML() +
+      '<div class="fp-title">去过的地方<small class="fp-hint">还没有</small></div>' +
       '<div class="fp-note">在点位详情里点「标记为去过」，推荐就不再推它。</div>';
     return;
   }
-  box.innerHTML = '<div class="fp-title">去过的 ' + total +
+  box.innerHTML = wantGroupHTML() + '<div class="fp-title">去过的 ' + total +
       ' 个<small class="fp-hint">点 × 撤掉</small></div>' +
     '<div class="been-tools">' +
       '<input id="been-q" class="been-q" type="search" placeholder="按名字找（如 水库）" autocomplete="off">' +
@@ -3692,6 +3740,26 @@ function renderBeenPanel(){
   if(qi) qi.addEventListener("input", renderBeenChips);
   renderBeenChips();
 }
+
+/* 「想去」只有一个动作，而且卡片和详情页都有这个按钮——所以放在 document 上捕获阶段
+   统一处理，先于卡片的"点开详情"接手，免得点一下星星却打开了详情（2026-12-14 第 188 轮）。 */
+document.addEventListener("click", function(e){
+  var wb = e.target.closest ? e.target.closest("[data-want]") : null;
+  if(!wb) return;
+  e.preventDefault(); e.stopPropagation();
+  var wid = wb.getAttribute("data-want");
+  toggleWant(wid);
+  var on = inWant(wid);
+  if(wb.classList.contains("card-want")){
+    wb.classList.toggle("on", on);
+    wb.setAttribute("aria-pressed", on ? "true" : "false");
+    wb.textContent = on ? "★ 想去" : "☆ 想去";
+  } else {
+    wb.classList.toggle("on", on);
+    wb.textContent = on ? "★ 在想去清单里 · 再点一下移出" : "☆ 先记进想去清单";
+  }
+  toast(on ? "记进想去清单了，慢慢挑" : "已从想去清单移除");
+}, true);
 
 /* 打开筛选面板时重画一次（面板是常驻 DOM，不重画就会显示旧数据） */
 
@@ -7105,6 +7173,7 @@ fetch("spots.json", {cache:"no-cache"})
     bindPlan();
     initTrips();            /* 行程可能有多份，先从仓库取当前那份 */
     loadBeen();
+    loadWant();
     loadSharedTrip();        /* 带 ?trip= 的链接优先，且不静默覆盖已有行程 */
     renderTrip();
     /* 恢复的筛选要等所有 chip 都渲染出来之后再刷一次按下态，
@@ -7224,4 +7293,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T0459 -->
+<!-- rebuild-trigger 20261214T0855 -->
