@@ -3857,11 +3857,49 @@ function fetchWantWx(){
       WANT_WX[id] = { err: 1 };
     }).then(function(){
       delete WANT_WX_PENDING[id];
-      if(typeof renderBeenPanel === "function") renderBeenPanel();
+      if(typeof refreshWantSum === "function") refreshWantSum();
     });
   });
 }
 
+/* 一行汇总（2026-12-14 第 193 轮）：清单攒到四五个以后，"最近/最远/这周六有没有雨"
+   得扫一遍才知道；把这三件事先说在最上面。第 199 轮拆成可重算的一段：天气是异步到
+   的，先画出来时还不知道有没有雨，等它落地再单独重算这一行，不必重画整个清单。 */
+function wantSumParts(ids){
+  var minsList = ids.map(function(id){ var sp = findSpot(id); return sp ? hoursOf(sp) * 60 : null; })
+                     .filter(function(m){ return m != null && m < 99 * 60; });
+  var sum = [];
+  if(minsList.length){
+    var lo = Math.min.apply(null, minsList), hi = Math.max.apply(null, minsList);
+    function fmt(m){ return m < 60 ? Math.round(m) + "分钟" : (m / 60).toFixed(1).replace(/\.0$/, "") + "小时"; }
+    sum.push("最近 " + fmt(lo));
+    if(Math.round(hi) !== Math.round(lo)) sum.push("最远 " + fmt(hi));
+  }
+  var wxKnown = ids.filter(function(id){ return WANT_WX[id] && !WANT_WX[id].err; });
+  var wxBad = ids.filter(function(id){ return WANT_WX[id] && WANT_WX[id].bad; });
+  if(wxBad.length) sum.push("周六有雨 " + wxBad.length + " 处");
+  /* 只给前 8 个点取天气，所以"全都没雨"不能等全部到齐——已知的那些没雨就敢说 */
+  else if(wxKnown.length) sum.push("周六天气都还行");
+  return sum;
+}
+function wantSumHTML(ids){
+  var sum = wantSumParts(ids);
+  return sum.length ? '<div class="want-sum">' + esc(sum.join(" · ")) + '</div>' : "";
+}
+function refreshWantSum(){
+  var chips = document.querySelector(".want-chips");
+  if(!chips) return;
+  var ids = (STATE.want || []).filter(function(id){ return !!findSpot(id); });
+  var html = wantSumHTML(ids);
+  var cur = document.querySelector(".want-sum");
+  if(!html){ if(cur) cur.remove(); return; }
+  var inner = html.replace(/^<div class="want-sum">/, "").replace(/<\/div>$/, "");
+  if(cur){ cur.innerHTML = inner; return; }
+  var box = document.createElement("div");
+  box.className = "want-sum";
+  box.innerHTML = inner;
+  chips.parentNode.insertBefore(box, chips);
+}
 function wantGroupHTML(){
   var ids = STATE.want || [];
   if(!ids.length) return "";
@@ -3898,15 +3936,10 @@ function wantGroupHTML(){
     sum.push("最近 " + fmt(lo));
     if(Math.round(hi) !== Math.round(lo)) sum.push("最远 " + fmt(hi));
   }
-  var wxKnown = ids.filter(function(id){ return WANT_WX[id] && !WANT_WX[id].err; });
-  var wxBad = ids.filter(function(id){ return WANT_WX[id] && WANT_WX[id].bad; });
-  if(wxBad.length) sum.push("周六有雨 " + wxBad.length + " 处");
-  else if(wxKnown.length === ids.length && ids.length) sum.push("周六天气都还行");
-
   return '<div class="fp-title">想去的 ' + ids.length +
       ' 个<small class="fp-hint">按车程由近到远 · 点名字定位 · 点 × 移出</small>' +
       '<b class="want-clear" data-wantclear="1">清空</b></div>' +
-    (sum.length ? '<div class="want-sum">' + esc(sum.join(" · ")) + '</div>' : "") +
+    wantSumHTML(ids) +
     '<div class="want-chips">' + chips + '</div>';
 }
 function renderBeenPanel(){
@@ -3940,10 +3973,18 @@ document.addEventListener("click", function(e){
   if(cb){
     e.preventDefault(); e.stopPropagation();
     if(cb.getAttribute("data-armed") === "1"){
+      /* 清空后留一次撤销（2026-12-14 第 198 轮）：两步确认挡的是误点，
+         挡不住"想清一部分却整单点了"。清单没法重建，所以给 8 秒反悔窗口。 */
+      var keep = (STATE.want || []).slice();
       STATE.want = []; saveWant(); render();
       if(typeof renderBeenPanel === "function") renderBeenPanel();
       if(typeof renderSceneBar === "function") renderSceneBar();
-      toast("想去清单清空了");
+      toast("想去清单清空了", { label: "撤销", stay: 8000, onTap: function(){
+        STATE.want = keep; saveWant(); render();
+        if(typeof renderBeenPanel === "function") renderBeenPanel();
+        if(typeof renderSceneBar === "function") renderSceneBar();
+        toast("已恢复 " + keep.length + " 个");
+      }});
     } else {
       cb.setAttribute("data-armed", "1");
       cb.textContent = "再点一次清空";
@@ -7518,4 +7559,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1350 -->
+<!-- rebuild-trigger 20261214T1545 -->
