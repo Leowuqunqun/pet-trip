@@ -2099,9 +2099,7 @@ function fillCardWx(){
     (function(sid, lon, lat){
       WANT_WX_PENDING[sid] = 1;
       fetchWeek([lon, lat]).then(function(w){
-        var d = dayOf(w, wk.sat) || dayOf(w, wk.sun);
-        var BAD = {65:1, 67:1, 75:1, 82:1, 95:1, 96:1, 99:1};
-        WANT_WX[sid] = { sat: d || null, bad: !!(d && (BAD[d.code] || (d.pop || 0) >= 50)) };
+        WANT_WX[sid] = wxPack(w, wk);
       }, function(){
         WANT_WX[sid] = { err: 1 };
       }).then(function(){
@@ -2888,7 +2886,9 @@ function fillDetailWx(s){
     if(w.err){ host.textContent = "周六天气：暂时取不到"; host.classList.remove("bad"); return; }
     if(!w.sat){ host.textContent = "周六天气：没有预报"; host.classList.remove("bad"); return; }
     host.textContent = "周六 " + Math.round(w.sat.tmax) + "° / " + Math.round(w.sat.tmin) + "°" +
-      (w.sat.pop == null ? "" : " · 降水 " + w.sat.pop + "%");
+      (w.sat.pop == null ? "" : " · 降水 " + w.sat.pop + "%") +
+      (w.sun ? "　·　周日 " + Math.round(w.sun.tmax) + "° / " + Math.round(w.sun.tmin) + "°" +
+        (w.sun.pop == null ? "" : " · 降水 " + w.sun.pop + "%") : "");
     host.classList.toggle("bad", !!w.bad);
   };
   draw();
@@ -2896,9 +2896,7 @@ function fillDetailWx(s){
   WANT_WX_PENDING[s.id] = 1;
   fetchWeek([s.gcj[0], s.gcj[1]]).then(function(w){
     var wk = thisWeekend(0);
-    var d = dayOf(w, wk.sat) || dayOf(w, wk.sun);
-    var BAD = {65:1, 67:1, 75:1, 82:1, 95:1, 96:1, 99:1};
-    WANT_WX[s.id] = { sat: d || null, bad: !!(d && (BAD[d.code] || (d.pop || 0) >= 50)) };
+    WANT_WX[s.id] = wxPack(w, wk);
   }, function(){
     WANT_WX[s.id] = { err: 1 };
   }).then(function(){
@@ -3829,6 +3827,12 @@ function renderBeenChips(){
    给一格「周六 21° 0%」。按需取、最多 8 个、取过的进 WANT_WX 不再重复请求。 */
 var WANT_WX = {};
 var WANT_WX_PENDING = {};
+function wxPack(w, wk){
+  var BAD = {65:1, 67:1, 75:1, 82:1, 95:1, 96:1, 99:1};
+  var d = dayOf(w, wk.sat), d2 = dayOf(w, wk.sun);
+  var first = d || d2 || null;
+  return { sat: first, sun: d2 || null, bad: !!(first && (BAD[first.code] || (first.pop || 0) >= 50)) };
+}
 function wantWxLine(id){
   var w = WANT_WX[id];
   if(!w) return "";
@@ -3846,9 +3850,7 @@ function fetchWantWx(){
     var s = findSpot(id); if(!s || !s.gcj) return;
     WANT_WX_PENDING[id] = 1;
     fetchWeek([s.gcj[0], s.gcj[1]]).then(function(w){
-      var d = dayOf(w, wk.sat) || dayOf(w, wk.sun);
-      var BAD = {65:1, 67:1, 75:1, 82:1, 95:1, 96:1, 99:1};
-      WANT_WX[id] = { sat: d || null, bad: !!(d && (BAD[d.code] || (d.pop || 0) >= 50)) };
+      WANT_WX[id] = wxPack(w, wk);
     }, function(){
       WANT_WX[id] = { err: 1 };
     }).then(function(){
@@ -7490,3 +7492,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
+<!-- rebuild-trigger 20261214T1329 -->
