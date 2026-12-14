@@ -396,6 +396,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .want-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
 .want-chips .been-chip-wrap{display:inline-flex;align-items:center;gap:2px}
 .want-chips .chip-h{font-size:11px;opacity:.62;margin-left:4px}
+.want-sum{font-size:12px;color:#6b6559;margin:2px 0 6px}
 .want-chips .chip-wx{font-style:normal;font-size:11px;color:#5b7a63;margin-left:5px}
 .want-chips .chip-wx.bad{color:#b0503a}
 .want-chips .want-add{font-style:normal;cursor:pointer;color:var(--brand);padding:0 3px;font-size:12px;
@@ -3794,8 +3795,25 @@ function wantGroupHTML(){
            '<i class="been-x" data-want="' + esc(id) + '" title="移出想去清单">×</i></span>';
   }).join("");
   fetchWantWx();
+  /* 一行汇总（2026-12-14 第 193 轮）：清单攒到四五个以后，"最近/最远/这周六有没有雨"
+     得扫一遍才知道；把这三件事先说在最上面，点开就不用逐个看。 */
+  var minsList = ids.map(function(id){ var sp = findSpot(id); return sp ? hoursOf(sp) * 60 : null; })
+                     .filter(function(m){ return m != null && m < 99 * 60; });
+  var sum = [];
+  if(minsList.length){
+    var lo = Math.min.apply(null, minsList), hi = Math.max.apply(null, minsList);
+    function fmt(m){ return m < 60 ? Math.round(m) + "分钟" : (m / 60).toFixed(1).replace(/\.0$/, "") + "小时"; }
+    sum.push("最近 " + fmt(lo));
+    if(Math.round(hi) !== Math.round(lo)) sum.push("最远 " + fmt(hi));
+  }
+  var wxKnown = ids.filter(function(id){ return WANT_WX[id] && !WANT_WX[id].err; });
+  var wxBad = ids.filter(function(id){ return WANT_WX[id] && WANT_WX[id].bad; });
+  if(wxBad.length) sum.push("周六有雨 " + wxBad.length + " 处");
+  else if(wxKnown.length === ids.length && ids.length) sum.push("周六天气都还行");
+
   return '<div class="fp-title">想去的 ' + ids.length +
       ' 个<small class="fp-hint">按车程由近到远 · 点名字定位 · 点 × 移出</small></div>' +
+    (sum.length ? '<div class="want-sum">' + esc(sum.join(" · ")) + '</div>' : "") +
     '<div class="want-chips">' + chips + '</div>';
 }
 function renderBeenPanel(){
@@ -7384,4 +7402,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T1109 -->
+<!-- rebuild-trigger 20261214T1123 -->
