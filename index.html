@@ -1426,6 +1426,36 @@ var DOG_BASIS = {
   veto:["明确不让带","r"],
   unknown:["未核实","n"]
 };
+/* 依据文案按 dog.basis 查（2026-12-14 第 205 轮补，S042 核数）：
+   dog_tier 是分档之前的字段，per_note 这类 basis 落不进它的词表就退成 default，
+   页面便出现「头说可带狗、细则说按默认放行」的自相矛盾。词表里没有的 basis 一律
+   退「原文提到可带（未点名）」，绝不能再借 dog_tier.default 的文案。 */
+var DOG_BASIS_BY_BASIS = {
+  "小红书笔记正文":["原文点名可带（有原话）","g"],
+  "explicit_ok":["原文点名可带（有原话）","g"],
+  "per_note":["原文提到可带（本篇笔记点名该地点）","g"],
+  "人工纠错（原文归属）":["人工纠错（原文归属）","g"],
+  "离线回扫已采笔记":["原文提到可带（已采笔记回扫）","g"],
+  "小红书笔记（原文段落位置核实）":["原文段落提到可带（未点名）","a"],
+  "explicit_ok_tag":["话题标签写宠物友好","a"],
+  "clause_allow":["原文有条件允许带狗","a"],
+  "note_dog_trip":["原文提到带狗出行","a"],
+  "人工核对原文":["人工核对原文","a"],
+  "no_veto_default":["没查到禁令，按默认放行（未点名）","a"],
+  "合集笔记（未点名该地点）":["合集笔记提到，未点名该地点","a"],
+  "合集笔记":["合集笔记提到，未点名该地点","a"],
+  "explicit_veto":["明确不让带","r"]
+};
+function dogBasisOf(s){
+  if(dogKey(s) === "weak") return null;
+  var d = s.dog || {};
+  var b = d.basis || "";
+  if(b && DOG_BASIS_BY_BASIS[b]) return DOG_BASIS_BY_BASIS[b];
+  if(b && b !== "unverified" && b !== "imported_xhs_unverified" && b !== "no_dog_mention") return ["原文提到可带（未点名）","a"];
+  var t = s.dog_tier || "unknown";
+  if(t === "default") return null;
+  return DOG_BASIS[t] || null;
+}
 
 var DATA=null, MAP=null, CLUSTER=null, STATE={hours:null, night:false, dog:false, photo:false, kinds:{}, scenes:{}, season:{}, dogTier:{}, provinces:{}, camp:false, q:"", active:null, trip:[], been:[], provExpanded:false, autoFit:false, fitHours:null, fitCenter:null, sortMode:"drive"};
 
@@ -3009,7 +3039,7 @@ function openDetail(id){
   html += '<div class="sec"><div class="sec-t">带狗政策</div><div class="panel">' +
     '<div class="kv"><div class="k">结论</div><div class="v">'+tag(DOG_LABEL[dk][0],DOG_LABEL[dk][1])+'</div></div>' +
     (function(){
-      var b = (dk === "weak") ? null : (DOG_BASIS[s.dog_tier] || null);
+      var b = dogBasisOf(s);
       if(!b) return "";
       return '<div class="kv"><div class="k">依据</div><div class="v">'+tag(b[0], b[1])+'</div></div>';
     })() +
@@ -6515,7 +6545,8 @@ function overnightPanelHTML(){
     /* 第 205 轮 · 补：weak 档整行只说「未核实是否可带狗（未查到禁令）」。
        旧的 DOG_BASIS 用的是 strength 分档之前的 dog_tier（default=「按默认放行」/
        explicit=「原文点名可带」），继续挂在 weak 后面会和结论自相矛盾。 */
-    var basis = (dk === "weak") ? "" : (DOG_BASIS[s.dog_tier] ? DOG_BASIS[s.dog_tier][0] : "");
+    var basisTag = dogBasisOf(s);
+    var basis = basisTag ? basisTag[0] : "";
     if(dk === "weak"){ dogQuote = ""; }
     var h = spotH(s);
     var nl = NIGHT_LABEL[o.status] ? NIGHT_LABEL[o.status][0] : (o.status || "过夜未核实");
@@ -7689,4 +7720,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261214T2018 -->
+<!-- rebuild-trigger 20261214T2031 -->
