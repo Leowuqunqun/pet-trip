@@ -6828,7 +6828,8 @@ function renderPlan(){
   }
   if(el("plan-sub")){
     el("plan-sub").textContent = line;
-    paintUsableLink(el("plan-sub"), DATA && DATA.spots && weekendUsableCount().usable);
+    paintUsableLink(el("plan-sub"), _u && _u.usable);
+    paintDogGap(el("plan-sub"), _u && _u.dogless);
   }
   if(PLAN.plans && PLAN.plans.length) warmPlanPhotos(PLAN.plans);
   if(el("home-sub")){
@@ -6870,8 +6871,7 @@ function paintDogGap(subEl, n){
   if(!n){ if(a) a.remove(); return; }
   if(!a){
     a = document.createElement("a");
-    a.id = "dog-gap-link";
-    a.className = "gap-link";
+    a.className = "gap-link dog-gap-link";
     a.href = "javascript:void(0)";
     a.addEventListener("click", function(ev){
       ev.preventDefault();
@@ -7770,4 +7770,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T1738 -->
+<!-- rebuild-trigger 20261215T2019 -->
