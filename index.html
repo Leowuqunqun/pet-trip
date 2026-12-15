@@ -6850,6 +6850,10 @@ function paintUsableLink(subEl, n){
     a.href = "javascript:void(0)";
     a.addEventListener("click", function(ev){
       ev.preventDefault();
+      /* 桌面端这个入口在推荐弹层里；不关弹层的话用户点完还停在弹层上，
+         看不到「8 个」的列表，等于点了没反应。 */
+      var pp = el("plan-panel");
+      if(pp && pp.classList.contains("open")) closePlan();
       clearAllFilters();
       STATE.usableOnly = true;
       PLAN.dirty = true;
@@ -6877,6 +6881,8 @@ function paintDogGap(subEl, n){
       ev.preventDefault();
       /* 「看全部」必须真的是全部：先清掉别的筛选（尤其「四条全齐」——它和
          dog=unknown 取交集会是 0 个），再从干净的抽屉里选中犬政策未核实。 */
+      var pp2 = el("plan-panel");
+      if(pp2 && pp2.classList.contains("open")) closePlan();
       clearAllFilters();
       PLAN.dirty = true;
       syncFilterUI();
@@ -7770,4 +7776,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T2019 -->
+<!-- rebuild-trigger 20261215T2040 -->
