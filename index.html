@@ -1457,7 +1457,7 @@ function dogBasisOf(s){
   return DOG_BASIS[t] || null;
 }
 
-var DATA=null, MAP=null, CLUSTER=null, STATE={hours:null, night:false, dog:false, photo:false, kinds:{}, scenes:{}, season:{}, dogTier:{}, provinces:{}, camp:false, q:"", active:null, trip:[], been:[], provExpanded:false, autoFit:false, fitHours:null, fitCenter:null, sortMode:"drive"};
+var DATA=null, MAP=null, CLUSTER=null, STATE={hours:null, night:false, dog:false, photo:false, usableOnly:false, kinds:{}, scenes:{}, season:{}, dogTier:{}, provinces:{}, camp:false, q:"", active:null, trip:[], been:[], provExpanded:false, autoFit:false, fitHours:null, fitCenter:null, sortMode:"drive"};
 
 /* ───────── 工具 ───────── */
 function el(id){return document.getElementById(id);}
@@ -1621,6 +1621,7 @@ function syncSummary(){
   if(STATE.night) out.push('<button class="fsum" data-clear-night="1">能过夜<span class="x">✕</span></button>');
   if(STATE.camp) out.push('<button class="fsum" data-clear-camp="1">能露营<span class="x">✕</span></button>');
   if(STATE.photo) out.push('<button class="fsum" data-clear-photo="1">有实拍<span class="x">✕</span></button>');
+  if(STATE.usableOnly) out.push('<button class="fsum" data-clear-usable="1">四条全齐<span class="x">✕</span></button>');
   Object.keys(STATE.kinds).forEach(function(k){
     if(STATE.kinds[k]) out.push('<button class="fsum" data-clear-kind="'+esc(k)+'">'+esc(KIND_LABEL[k]||k)+'<span class="x">✕</span></button>');
   });
@@ -1671,6 +1672,7 @@ function match(s){
   /* 「只看想去的」（2026-12-14 第 190 轮）：清单里的点散在全国，靠翻卡片找不回来，
      所以给一个开关——打开后整张列表只剩清单里的那些。 */
   if(STATE.onlyWant && !inWant(s.id)) return false;
+  if(STATE.usableOnly && !isWeekendUsableSpot(s)) return false;
   var dr = driveInfo(s);
   if(dr && STATE.hours != null && dr.hours_oneway > STATE.hours) return false;
   if(!dr) return false;
@@ -1783,7 +1785,8 @@ function seasonActive(s){
 function hasFilters(){
   function any(o){ return o && Object.keys(o).some(function(k){ return o[k]; }); }
   return any(STATE.scenes) || any(STATE.kinds) || any(STATE.dogTier) ||
-         any(STATE.provinces) || any(STATE.season) || !!STATE.night || !!STATE.camp;
+         any(STATE.provinces) || any(STATE.season) || !!STATE.night || !!STATE.camp ||
+         !!STATE.usableOnly;
 }
 
 /* 一键清空所有筛选（2026-11-24 抽出来）：
@@ -1791,6 +1794,7 @@ function hasFilters(){
    长在列表容器里——点下去毫无反应，等于给了一个假按钮。现在两边共用同一段。 */
 function clearAllFilters(){
   STATE.night = false; STATE.camp = false; STATE.photo = false; STATE.hours = null;
+  STATE.usableOnly = false;
   var rr = el("range"); if(rr) rr.value = "13";
   var ro2 = el("range-out"); if(ro2) ro2.textContent = "不限";
   ["season","scenes","dogTier","provinces","kinds"].forEach(function(k){
@@ -3328,6 +3332,7 @@ function bind(){
       if(sum.hasAttribute("data-clear-night")) STATE.night = false;
       if(sum.hasAttribute("data-clear-camp")) STATE.camp = false;
       if(sum.hasAttribute("data-clear-photo")) STATE.photo = false;
+      if(sum.hasAttribute("data-clear-usable")) STATE.usableOnly = false;
       if(sum.hasAttribute("data-clear-all")){ clearAllFilters(); }
       PLAN.dirty = true; syncFilterUI(); render(); return;
     }
@@ -4080,7 +4085,7 @@ document.addEventListener("click", function(e){
 var DATA_FROM_CACHE = false;
 
 var FILTER_KEY = "pp-filters-v1";
-var FILTER_DIMS = ["night","dog","camp","photo"];
+var FILTER_DIMS = ["night","dog","camp","photo","usableOnly"];
 var FILTER_MAPS  = ["kinds","scenes","season","dogTier","provinces"];
 
 function filtersSignature(){
@@ -6760,27 +6765,36 @@ function paintPlanBox(box, html){
    为什么：页面顶部写着 1291 个点，但犬据、过夜结论、实拍、5 小时车程四条都齐的
    只有 200 出头。以前这个落差要主人自己点进去才发现，看起来像"数据很多但没啥用"；
    说清楚反而是可信度。口径与筛选器完全一致（isNight + 有图 + 犬档 + 车程），不另立一套。 */
+function isWeekendUsableSpot(s){
+  /* 2026-12-15 抽成单一判据：顶部「都齐的 8 个」和点击后的筛选列表必须同源，
+     否则又会回到「数是 8、点开是 379」的老问题。 */
+  var prov = s.province || "";
+  if(prov!=="上海" && prov!=="江苏" && prov!=="浙江" && prov!=="安徽") return false;
+  var o = s.overnight || {};
+  if(o.confidence !== "confirmed" || o.status === "forbidden") return false;
+  if(!(s.photos||[]).length) return false;
+  var h = hoursOf(s);
+  if(!(typeof h==="number" && h<=5)) return false;
+  var d = s.dog || {};
+  return d.policy === "allowed" && d.strength === "strong";
+}
+function isWeekendDoglessSpot(s){
+  var prov = s.province || "";
+  if(prov!=="上海" && prov!=="江苏" && prov!=="浙江" && prov!=="安徽") return false;
+  var o = s.overnight || {};
+  if(o.confidence !== "confirmed" || o.status === "forbidden") return false;
+  if(!(s.photos||[]).length) return false;
+  var h = hoursOf(s);
+  if(!(typeof h==="number" && h<=5)) return false;
+  var d = s.dog || {};
+  return d.policy !== "forbidden" && d.policy !== "restricted" &&
+         !(d.policy === "allowed" && d.strength === "strong");
+}
 function weekendUsableCount(){
-  /* 返回 {usable, dogless}：
-     usable  = 新口径四条全齐（犬 strength==="strong" + 过夜 confidence==="confirmed" 且非 forbidden
-               + 有实拍 + 5h 内）——这就是"周末真能去"
-     dogless = 过夜/实拍/5h 都齐、只差犬依据没到 strong 的点。
-     2026-12-14 第 205 轮 S042：旧口径用 dog_tier 的 explicit/default + 只看过夜 status，
-     把 inferred 过夜算成"齐"（245 个里有 234 个是推断），与「推断不进推荐」自相矛盾。
-     口径与筛选器/推荐一致，不再另立一套。 */
   var usable = 0, dogless = 0, all = (DATA && DATA.spots) || [];
   for(var i=0;i<all.length;i++){
-    var s = all[i], prov = s.province || "";
-    if(prov!=="上海" && prov!=="江苏" && prov!=="浙江" && prov!=="安徽") continue;
-    var o = s.overnight || {};
-    if(o.confidence !== "confirmed") continue;
-    if(o.status === "forbidden") continue;
-    if(!(s.photos||[]).length) continue;
-    var h = hoursOf(s);
-    if(!(typeof h==="number" && h<=5)) continue;
-    var d = s.dog || {};
-    if(d.policy === "allowed" && d.strength === "strong") usable++;
-    else if(d.policy !== "forbidden" && d.policy !== "restricted") dogless++;
+    if(isWeekendUsableSpot(all[i])) usable++;
+    else if(isWeekendDoglessSpot(all[i])) dogless++;
   }
   return {usable: usable, dogless: dogless};
 }
@@ -6812,14 +6826,40 @@ function renderPlan(){
     line += " · 犬据/过夜/实拍/车程都齐的 " + _u.usable + " 个（全库 " + DATA.spots.length + " 个点）";
     if(_u.dogless) line += " · 另有 " + _u.dogless + " 个只差犬政策没核实";
   }
-  if(el("plan-sub")) el("plan-sub").textContent = line;
+  if(el("plan-sub")){
+    el("plan-sub").textContent = line;
+    paintUsableLink(el("plan-sub"), DATA && DATA.spots && weekendUsableCount().usable);
+  }
   if(PLAN.plans && PLAN.plans.length) warmPlanPhotos(PLAN.plans);
   if(el("home-sub")){
     el("home-sub").textContent = line;
     /* 「另有 24 个只差犬政策」说了一个数，却没给入口（2026-12-08 补）。
        点一下就套用「犬政策没写」筛选——数变成可以看的东西。 */
+    paintUsableLink(el("home-sub"), _u && _u.usable);
     paintDogGap(el("home-sub"), _u && _u.dogless);
   }
+}
+
+function paintUsableLink(subEl, n){
+  var a = subEl.querySelector(".usable-link");
+  if(!n){ if(a) a.remove(); return; }
+  if(!a){
+    a = document.createElement("a");
+    a.className = "gap-link usable-link";
+    a.href = "javascript:void(0)";
+    a.addEventListener("click", function(ev){
+      ev.preventDefault();
+      clearAllFilters();
+      STATE.usableOnly = true;
+      PLAN.dirty = true;
+      syncFilterUI();
+      render();
+      var c = el("count");
+      if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
+    });
+    subEl.appendChild(a);
+  }
+  a.textContent = " · 看四条全齐的 ›";
 }
 
 function paintDogGap(subEl, n){
@@ -7725,4 +7765,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T1302 -->
+<!-- rebuild-trigger 20261215T1649 -->
