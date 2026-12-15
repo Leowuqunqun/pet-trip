@@ -6859,6 +6859,8 @@ function paintUsableLink(subEl, n){
       PLAN.dirty = true;
       syncFilterUI();
       render();
+      /* 手机在「推荐」视图里点这个入口：列表在地图视图里，不切过去看不到 8 个点 */
+      if(window.matchMedia && window.matchMedia("(max-width:859px)").matches) setView("map");
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
@@ -6888,6 +6890,7 @@ function paintDogGap(subEl, n){
       syncFilterUI();
       var b = document.querySelector('button[data-dog="unknown"]');
       if(b) b.click();
+      if(window.matchMedia && window.matchMedia("(max-width:859px)").matches) setView("map");
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
@@ -7776,4 +7779,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T2040 -->
+<!-- rebuild-trigger 20261215T2138 -->
