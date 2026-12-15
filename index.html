@@ -6866,7 +6866,7 @@ function paintDogGap(subEl, n){
   /* 这个入口以前是插在 .home-sub 外面、和「重查天气」并排的第 3 个 flex 子项，
      结果把那一行挤扁（重查天气 44×94、它自己 63×54）。改成**行内链接**挂在
      副标题里：跟着文字换行，不参与 flex 争宽。 */
-  var a = subEl.querySelector(".gap-link");
+  var a = subEl.querySelector(".gap-link:not(.usable-link)");
   if(!n){ if(a) a.remove(); return; }
   if(!a){
     a = document.createElement("a");
@@ -7765,4 +7765,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T1649 -->
+<!-- rebuild-trigger 20261215T1658 -->
