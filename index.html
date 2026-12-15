@@ -1457,7 +1457,7 @@ function dogBasisOf(s){
   return DOG_BASIS[t] || null;
 }
 
-var DATA=null, MAP=null, CLUSTER=null, STATE={hours:null, night:false, dog:false, photo:false, usableOnly:false, kinds:{}, scenes:{}, season:{}, dogTier:{}, provinces:{}, camp:false, q:"", active:null, trip:[], been:[], provExpanded:false, autoFit:false, fitHours:null, fitCenter:null, sortMode:"drive"};
+var DATA=null, MAP=null, CLUSTER=null, STATE={hours:null, night:false, dog:false, photo:false, usableOnly:false, doglessOnly:false, kinds:{}, scenes:{}, season:{}, dogTier:{}, provinces:{}, camp:false, q:"", active:null, trip:[], been:[], provExpanded:false, autoFit:false, fitHours:null, fitCenter:null, sortMode:"drive"};
 
 /* ───────── 工具 ───────── */
 function el(id){return document.getElementById(id);}
@@ -1622,6 +1622,7 @@ function syncSummary(){
   if(STATE.camp) out.push('<button class="fsum" data-clear-camp="1">能露营<span class="x">✕</span></button>');
   if(STATE.photo) out.push('<button class="fsum" data-clear-photo="1">有实拍<span class="x">✕</span></button>');
   if(STATE.usableOnly) out.push('<button class="fsum" data-clear-usable="1">四条全齐<span class="x">✕</span></button>');
+  if(STATE.doglessOnly) out.push('<button class="fsum" data-clear-dogless="1">只差犬政策<span class="x">✕</span></button>');
   Object.keys(STATE.kinds).forEach(function(k){
     if(STATE.kinds[k]) out.push('<button class="fsum" data-clear-kind="'+esc(k)+'">'+esc(KIND_LABEL[k]||k)+'<span class="x">✕</span></button>');
   });
@@ -1673,6 +1674,7 @@ function match(s){
      所以给一个开关——打开后整张列表只剩清单里的那些。 */
   if(STATE.onlyWant && !inWant(s.id)) return false;
   if(STATE.usableOnly && !isWeekendUsableSpot(s)) return false;
+  if(STATE.doglessOnly && !isWeekendDoglessSpot(s)) return false;
   var dr = driveInfo(s);
   if(dr && STATE.hours != null && dr.hours_oneway > STATE.hours) return false;
   if(!dr) return false;
@@ -1786,7 +1788,7 @@ function hasFilters(){
   function any(o){ return o && Object.keys(o).some(function(k){ return o[k]; }); }
   return any(STATE.scenes) || any(STATE.kinds) || any(STATE.dogTier) ||
          any(STATE.provinces) || any(STATE.season) || !!STATE.night || !!STATE.camp ||
-         !!STATE.usableOnly;
+         !!STATE.usableOnly || !!STATE.doglessOnly;
 }
 
 /* 一键清空所有筛选（2026-11-24 抽出来）：
@@ -1795,6 +1797,7 @@ function hasFilters(){
 function clearAllFilters(){
   STATE.night = false; STATE.camp = false; STATE.photo = false; STATE.hours = null;
   STATE.usableOnly = false;
+  STATE.doglessOnly = false;
   var rr = el("range"); if(rr) rr.value = "13";
   var ro2 = el("range-out"); if(ro2) ro2.textContent = "不限";
   ["season","scenes","dogTier","provinces","kinds"].forEach(function(k){
@@ -3333,6 +3336,7 @@ function bind(){
       if(sum.hasAttribute("data-clear-camp")) STATE.camp = false;
       if(sum.hasAttribute("data-clear-photo")) STATE.photo = false;
       if(sum.hasAttribute("data-clear-usable")) STATE.usableOnly = false;
+      if(sum.hasAttribute("data-clear-dogless")) STATE.doglessOnly = false;
       if(sum.hasAttribute("data-clear-all")){ clearAllFilters(); }
       PLAN.dirty = true; syncFilterUI(); render(); return;
     }
@@ -4085,7 +4089,7 @@ document.addEventListener("click", function(e){
 var DATA_FROM_CACHE = false;
 
 var FILTER_KEY = "pp-filters-v1";
-var FILTER_DIMS = ["night","dog","camp","photo","usableOnly"];
+var FILTER_DIMS = ["night","dog","camp","photo","usableOnly","doglessOnly"];
 var FILTER_MAPS  = ["kinds","scenes","season","dogTier","provinces"];
 
 function filtersSignature(){
@@ -6881,25 +6885,25 @@ function paintDogGap(subEl, n){
     a.href = "javascript:void(0)";
     a.addEventListener("click", function(ev){
       ev.preventDefault();
-      /* 「看全部」必须真的是全部：先清掉别的筛选（尤其「四条全齐」——它和
-         dog=unknown 取交集会是 0 个），再从干净的抽屉里选中犬政策未核实。 */
+      /* 点「看这 N 个」就该正好看到 N 个「只差犬政策没核实」的点：
+         用与顶部计数同一个判据 isWeekendDoglessSpot，而不是套一个范围大得多的
+         dogTier=unknown（会出来 759 个，数与点击结果对不上）。 */
       var pp2 = el("plan-panel");
       if(pp2 && pp2.classList.contains("open")) closePlan();
       clearAllFilters();
+      STATE.doglessOnly = true;
       PLAN.dirty = true;
       syncFilterUI();
-      var b = document.querySelector('button[data-dog="unknown"]');
-      if(b) b.click();
+      render();
       if(window.matchMedia && window.matchMedia("(max-width:859px)").matches) setView("map");
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
     subEl.appendChild(a);
   }
-  /* 措辞要跟点击结果对得上（2026-12-08）：原来写「看这 24 个」，
-     点了却出来 75 张——24 是"过夜/实拍/5h 都齐"的子集，筛选器没有这么细。
-     数字对不上，比没有入口更让人起疑，所以写成它真正给出的范围。 */
-  a.textContent = "看全部 ›";
+  /* 2026-12-15：现在筛选和顶部数字共用 isWeekendDoglessSpot，点数完全一致，
+     可以把数字写回链接上（此前只能写「看全部」）。 */
+  a.textContent = " · 看这 " + n + " 个 ›";
 }
 
 /* 换一批只换显示，不重算：PLAN.allBuilt 已经排好序，翻页是纯前端动作 */
@@ -7779,4 +7783,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261215T2138 -->
+<!-- rebuild-trigger 20261215T2229 -->
