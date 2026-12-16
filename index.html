@@ -359,7 +359,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .card-facts .fact.warn{color:var(--rose);font-weight:700}
 .as-w .as-warn{color:var(--rose);font-weight:700}
 .card-anchor{
-  display:inline-flex;align-items:center;gap:3px;margin-top:6px;padding:4px 9px;
+  display:inline-flex;align-items:center;gap:3px;margin-top:6px;padding:7px 10px;min-height:30px;
   border-radius:999px;border:1px solid var(--brand-soft);background:transparent;
   color:var(--brand-2);font:inherit;font-size:var(--t-xs);font-weight:600;
   cursor:pointer;line-height:1.2;
@@ -384,12 +384,14 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .d-back:active{transform:scale(.97)}
 /* 行程按钮：小、靠右，点一下就进去，不用打开详情 */
 /* ＋ 浮在缩略图右上角：塞进文字行会被长事实挤走，且和第二行的车程抢位置 */
+.card-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+.card-acts .card-anchor{margin-top:0}
 .card-been{
-  position:absolute;right:30px;top:calc(50% - 12px);z-index:2;
-  height:24px;padding:0 8px;border-radius:999px;border:0;
+  position:static;height:30px;padding:0 10px;border-radius:999px;border:0;
   background:rgba(255,255,255,.88);color:var(--ink-2);
   font:inherit;font-size:12px;cursor:pointer;line-height:1;
   box-shadow:0 1px 3px rgba(74,50,28,.18);
+  display:inline-flex;align-items:center;white-space:nowrap;
 }
 .card-been.on{background:var(--brand-soft,#eef4ff);color:var(--brand)}
 .card-want.on{color:#b8860b;background:#fff8e6}
@@ -413,8 +415,8 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .want-chips .been-x{font-style:normal;cursor:pointer;color:var(--ink-3);padding:0 3px;font-size:13px}
 .want-chips .been-x:hover{color:var(--rose)}
 .card-trip{
-  position:absolute;right:2px;top:calc(50% - 12px);z-index:2;
-  width:24px;height:24px;padding:0;border-radius:999px;
+  position:absolute;right:2px;top:calc(50% - 15px);z-index:2;
+  width:30px;height:30px;padding:0;border-radius:999px;
   border:0;background:rgba(255,255,255,.88);color:var(--ink-2);
   font-size:15px;font-weight:500;cursor:pointer;line-height:1;
   display:inline-flex;align-items:center;justify-content:center;
@@ -2105,9 +2107,12 @@ function renderCards(list, totalAll){
         '<span class="card-facts">' + facts.join("") + '</span>' +
         /* 2026-11-23 owner：排行程的入口原来只在详情页里，得先点开卡片才看得见。
            现在直接放在卡片上——看到"想去这儿"就能立刻以它为中心排一版。 */
-        (spotCoord(s) ? '<button class="card-anchor" data-anchor="' + esc(s.id) + '"'
-           + ' title="以这里为中心安排两天/三天">以这里为中心排行程</button>' : '') +
-      '</span>' + tripBtnHTML(s.id) + wantBtnHTML(s.id) + beenBtnHTML(s.id) + '</div>';
+        '<span class="card-acts">' +
+          (spotCoord(s) ? '<button class="card-anchor" data-anchor="' + esc(s.id) + '"'
+             + ' title="以这里为中心安排两天/三天">以这里为中心排行程</button>' : '') +
+          wantBtnHTML(s.id) + beenBtnHTML(s.id) +
+        '</span>' +
+      '</span>' + tripBtnHTML(s.id) + '</div>';
   }).join("") + (TOTAL > pageList.length
       ? '<div class="more-note">先列了 ' + pageList.length + ' 个，还有 ' +
         (TOTAL - pageList.length) + ' 个。<br>' +
@@ -7793,4 +7798,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T1658 -->
+<!-- rebuild-trigger 20261216T1807 -->
