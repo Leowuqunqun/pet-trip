@@ -6828,7 +6828,7 @@ function renderPlan(){
   /* 落差写在这里，不藏在设置里：犬据 + 过夜 + 实拍 + 5 小时车程四条都齐的才算"周末真能去" */
   if(DATA && DATA.spots){
     var _u = weekendUsableCount();
-    line += " · 犬据/过夜/实拍/车程都齐的 " + _u.usable + " 个（全库 " + DATA.spots.length + " 个点）";
+    line += " · 犬政策/过夜/实拍/车程都齐的 " + _u.usable + " 个（全库 " + DATA.spots.length + " 个点）";
     if(_u.dogless) line += " · 另有 " + _u.dogless + " 个只差犬政策没核实";
   }
   if(el("plan-sub")){
@@ -7793,4 +7793,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T1112 -->
+<!-- rebuild-trigger 20261216T1603 -->
