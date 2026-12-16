@@ -146,8 +146,9 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
   width:100%;font-size:11px;color:var(--ink-3);letter-spacing:.04em;
   margin:6px 0 -1px;
 }
+#fsum{display:inline-flex;align-items:center;gap:6px;flex:none}
 .fsum{
-  display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;
+  display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;white-space:nowrap;
   border-radius:999px;border:1px solid var(--brand);background:var(--brand-soft);
   color:var(--brand-2);font-size:12.5px;font-weight:600;cursor:pointer;flex:none;
 }
@@ -6845,6 +6846,13 @@ function renderPlan(){
   }
 }
 
+/* 手机上筛选条是横向滚动：应用入口筛选后把条滚到最右，
+   让刚生效的摘要 chip（可点 ✕ 清掉）露出来，而不是只在屏幕边上露半截。 */
+function revealFilterSummary(){
+  var f = el("filters");
+  if(f && f.scrollWidth > f.clientWidth + 1) f.scrollLeft = f.scrollWidth;
+}
+
 function paintUsableLink(subEl, n){
   var a = subEl.querySelector(".usable-link");
   if(!n){ if(a) a.remove(); return; }
@@ -6865,6 +6873,7 @@ function paintUsableLink(subEl, n){
       render();
       /* 手机在「推荐」视图里点这个入口：列表在地图视图里，不切过去看不到 8 个点 */
       if(window.matchMedia && window.matchMedia("(max-width:859px)").matches) setView("map");
+      revealFilterSummary();
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
@@ -6896,6 +6905,7 @@ function paintDogGap(subEl, n){
       syncFilterUI();
       render();
       if(window.matchMedia && window.matchMedia("(max-width:859px)").matches) setView("map");
+      revealFilterSummary();
       var c = el("count");
       if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
     });
@@ -7783,4 +7793,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T0950 -->
+<!-- rebuild-trigger 20261216T1112 -->
