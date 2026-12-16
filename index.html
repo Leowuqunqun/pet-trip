@@ -3691,8 +3691,16 @@ function bind(){
       }
     }
     if(e.key === "Escape"){
-      el("lightbox").classList.remove("open");
-      el("detail").classList.remove("open");
+      /* 2026-12-16：Escape 原来只关 lightbox/详情，开着的筛选抽屉、行程、推荐弹层、
+         长假弹层、换出发地面板都不理。按最上层只关一个，避免一下把整屏收光。 */
+      var _lb = el("lightbox"); if(_lb && _lb.classList.contains("open")){ _lb.classList.remove("open"); return; }
+      var _at = el("atrip"); if(_at && _at.classList.contains("open")){ if(typeof closeAnchor === "function") closeAnchor(); return; }
+      var _dt = el("detail"); if(_dt && _dt.classList.contains("open")){ _dt.classList.remove("open"); history.replaceState(null, "", location.pathname + location.search); return; }
+      var _fp = el("fpanel"); if(_fp && _fp.classList.contains("open")){ if(window.__togglePanel) window.__togglePanel(false); return; }
+      var _tp = el("trip-panel"); if(_tp && _tp.classList.contains("open")){ _tp.classList.remove("open"); return; }
+      var _pp = el("plan-panel"); if(_pp && _pp.classList.contains("open")){ if(typeof closePlan === "function") closePlan(); return; }
+      var _lp = el("long-panel"); if(_lp && _lp.classList.contains("open")){ _lp.classList.remove("open"); return; }
+      var _op = el("origin-panel"); if(_op && _op.classList.contains("open")){ if(typeof closeOriginPanel === "function") closeOriginPanel(); return; }
       history.replaceState(null, "", location.pathname + location.search);
     }
   });
@@ -7810,4 +7818,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T2103 -->
+<!-- rebuild-trigger 20261216T2158 -->
