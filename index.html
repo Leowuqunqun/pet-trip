@@ -119,7 +119,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
 .fp-grab{position:absolute;left:50%;top:6px;transform:translateX(-50%);
   width:38px;height:4px;border-radius:2px;background:var(--line-2)}
 .fp-name{font-size:13px;font-weight:700;color:var(--ink)}
-.fp-done{margin-left:auto;border:0;background:var(--brand);color:#F4F7F4;
+.fp-acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.fp-clear{border:0;background:none;color:var(--brand);font:inherit;font-size:12.5px;
+  font-weight:600;padding:8px 6px;min-height:32px;cursor:pointer}
+.fp-done{border:0;background:var(--brand);color:#F4F7F4;
   font:inherit;font-size:12.5px;font-weight:600;padding:6px 15px;border-radius:999px;cursor:pointer}
 .fp-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;gap:7px;
   padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px))}
@@ -1198,7 +1201,10 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;letter-spacing
     <div class="fp-bar">
       <span class="fp-grab"></span>
       <span class="fp-name">筛选</span>
-      <button class="fp-done" id="fpanel-done">完成</button>
+      <span class="fp-acts">
+        <button class="fp-clear" id="fpanel-clear" type="button" hidden>清空</button>
+        <button class="fp-done" id="fpanel-done">完成</button>
+      </span>
     </div>
     <div class="fp-body">
 
@@ -1633,6 +1639,8 @@ function syncSummary(){
   if(n) out.push('<button class="fsum fsum-clear" data-clear-all="1">清空</button>');
   el("fsum").innerHTML = out.join("");
   el("fpanel-n").textContent = n ? String(n) : "";
+  var fc = el("fpanel-clear");
+  if(fc) fc.hidden = !n;
   /* 按钮有没有"已启用"状态：原来只把数字塞进去，颜色不变，
      关掉抽屉之后完全看不出自己还带着条件（2026-11-21 实测 aria-pressed 一直是 false）。 */
   /* 只改视觉状态，不碰 aria-pressed——那个属性被"抽屉是否展开"占着，
@@ -1670,6 +1678,7 @@ function syncFilterUI(){
   Array.prototype.forEach.call(document.querySelectorAll(".legend [data-kind]"), function(b){
     b.setAttribute("aria-pressed", kindActive(b.getAttribute("data-kind")) ? "true" : "false");
   });
+  revealFilterSummary();
 }
 
 function match(s){
@@ -3415,6 +3424,9 @@ function bind(){
   window.__togglePanel = togglePanel;
   if(el("fscrim")) el("fscrim").addEventListener("click", function(){ togglePanel(false); });
   if(el("fpanel-done")) el("fpanel-done").addEventListener("click", function(){ togglePanel(false); });
+  if(el("fpanel-clear")) el("fpanel-clear").addEventListener("click", function(){
+    clearAllFilters(); PLAN.dirty = true; syncFilterUI(); render();
+  });
 
   /* 搜索输入：即时过滤（数据在本地，1021 个点，直接同步过滤即可） */
   (function(){
@@ -7798,4 +7810,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T1807 -->
+<!-- rebuild-trigger 20261216T2103 -->
