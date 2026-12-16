@@ -3697,6 +3697,13 @@ function bind(){
       var _at = el("atrip"); if(_at && _at.classList.contains("open")){ if(typeof closeAnchor === "function") closeAnchor(); return; }
       var _dt = el("detail"); if(_dt && _dt.classList.contains("open")){ _dt.classList.remove("open"); history.replaceState(null, "", location.pathname + location.search); return; }
       var _fp = el("fpanel"); if(_fp && _fp.classList.contains("open")){ if(window.__togglePanel) window.__togglePanel(false); return; }
+      var _sb = el("searchbar"); if(_sb && _sb.classList.contains("open")){
+        _sb.classList.remove("open");
+        var _st = el("search-toggle"); if(_st) _st.setAttribute("aria-pressed", "false");
+        var _qi = el("q"); if(_qi) _qi.value = "";
+        if(STATE.q){ STATE.q = ""; PLAN.dirty = true; render(); }
+        return;
+      }
       var _tp = el("trip-panel"); if(_tp && _tp.classList.contains("open")){ _tp.classList.remove("open"); return; }
       var _pp = el("plan-panel"); if(_pp && _pp.classList.contains("open")){ if(typeof closePlan === "function") closePlan(); return; }
       var _lp = el("long-panel"); if(_lp && _lp.classList.contains("open")){ _lp.classList.remove("open"); return; }
@@ -7818,4 +7825,4 @@ fetch("spots.json", {cache:"no-cache"})
 </script>
 </body>
 </html>
-<!-- rebuild-trigger 20261216T2158 -->
+<!-- rebuild-trigger 20261216T2252 -->
